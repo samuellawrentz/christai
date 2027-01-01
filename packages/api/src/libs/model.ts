@@ -44,13 +44,14 @@ type Chunk = {
 export async function askModel(
   request: ModelRequest & { stream?: boolean; tools?: object[]; tool_choice?: string },
   signal?: AbortSignal,
+  key = process.env.OPENROUTER_API_KEY,
 ): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(CHAT_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        Authorization: `Bearer ${key}`,
       },
       body: JSON.stringify({ ...request, provider: { ...request.provider, ...PRIVATE_HOSTS } }),
       signal,
@@ -174,13 +175,20 @@ async function runTool(tools: Record<string, ChatTool>, call: ToolCall): Promise
  */
 export function streamAnswer(options: {
   request: ModelRequest;
+  /** Another OpenRouter key than the one for members. */
+  key?: string;
   tools: Record<string, ChatTool>;
   maxSteps: number;
   abort: AbortController;
-  onFinish: (answer: { text: string; tokens?: number; steps: number }) => Promise<void>;
+  /** What it returns goes to the app with the end of the answer. */
+  onFinish: (answer: {
+    text: string;
+    tokens?: number;
+    steps: number;
+  }) => Promise<object | undefined | void>;
   onError: (error: unknown) => void;
 }): Response {
-  const { request, tools, maxSteps, abort } = options;
+  const { request, key, tools, maxSteps, abort } = options;
   const encoder = new TextEncoder();
   const toolList = Object.entries(tools).map(([name, { description, parameters }]) => ({
     type: "function",
@@ -201,6 +209,7 @@ export function streamAnswer(options: {
       const res = await askModel(
         { ...request, messages, tools: toolList, tool_choice, stream: true },
         abort.signal,
+        key,
       );
       // The app shows that it waits until "text-start", so that goes out with the first words.
       let started = false;
@@ -220,7 +229,7 @@ export function streamAnswer(options: {
       }
     }
     // The model often writes before it looks up a verse, so every step can hold words.
-    await options.onFinish({ text: texts.join("\n\n"), tokens, steps });
+    return options.onFinish({ text: texts.join("\n\n"), tokens, steps });
   };
 
   const body = new ReadableStream<Uint8Array>({
@@ -229,8 +238,8 @@ export function streamAnswer(options: {
         out.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       try {
         send({ type: "start" });
-        await answer(send);
-        send({ type: "finish", finishReason: "stop" });
+        const messageMetadata = await answer(send);
+        send({ type: "finish", finishReason: "stop", messageMetadata });
       } catch (error) {
         if (abort.signal.aborted) return out.error(error);
         options.onError(error);

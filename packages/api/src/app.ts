@@ -6,6 +6,7 @@ import { Elysia, ElysiaCustomStatusResponse } from "elysia";
 import { chats } from "./controllers/chats";
 import { conversations } from "./controllers/conversations";
 import { figures } from "./controllers/figures";
+import { publicChat } from "./controllers/public-chat";
 import { root as openRoutes } from "./controllers/root";
 import { users } from "./controllers/users";
 import { authPlugin } from "./libs/auth";
@@ -60,6 +61,7 @@ const createApp = () => {
       // The app reads `data`. The wrapper below adds it only to routes that come after it.
       return { data: share };
     })
+    .use(publicChat)
     .use(authPlugin);
 };
 
