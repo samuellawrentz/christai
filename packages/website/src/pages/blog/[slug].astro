@@ -20,7 +20,7 @@ const image = getImage(post);
 const [main, rest] = splitTitle(title);
 const person = people.find((p) => p.post === post.slug);
 // Most posts start by repeating their own title.
-const repeatsTitle = post.body.trim().startsWith(`## ${title}\n`);
+const repeatsTitle = [`## ${title}\n`, `## **${title}**\n`].some((heading) => post.body.trim().startsWith(heading));
 const minutes = Math.ceil(post.body.split(/\s+/).length / 200);
 
 const shared = (other: typeof post) => (other.data.tags ?? []).filter((tag) => tags.includes(tag)).length;
