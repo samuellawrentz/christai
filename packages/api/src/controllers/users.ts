@@ -1,5 +1,5 @@
 import type { AppType } from "../app";
-import { withNoteRules } from "../services/about-note";
+import { saveUser } from "../services/about-note";
 
 export const users = (app: AppType) => {
   return app
@@ -46,19 +46,6 @@ export const users = (app: AppType) => {
         throw new Error("Invalid authentication");
       }
 
-      // Update user profile
-      const change = await withNoteRules(supabase, authUser.user.id, body as object);
-      const { data: profile, error: profileError } = await supabase
-        .from("users")
-        .update(change)
-        .eq("id", authUser.user.id)
-        .select()
-        .single();
-
-      if (profileError) {
-        throw new Error(`Failed to update user profile: ${profileError.message}`);
-      }
-
-      return profile;
+      return saveUser(supabase, authUser.user.id, body as Parameters<typeof saveUser>[2]);
     });
 };
