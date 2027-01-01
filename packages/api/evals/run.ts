@@ -9,12 +9,14 @@ import { mkdirSync } from "node:fs";
 import { check } from "./checks";
 import { askClaude, claudeAsOpenRouter } from "./claude";
 import { answerFromTables, type Tables } from "./fake-db";
+import { morePeople } from "./more-people";
 import { type Person, people, type Question } from "./people";
 
 const ANSWERS = process.env.ANSWERS ?? "haiku";
 const JUDGE = process.env.JUDGE ?? "sonnet";
 const AT_ONCE = 5;
 const OPEN_CHAT = "3f0c1b52-7c0e-4f6e-9a55-0d6b6a1c9e11";
+const everybody = [...people, ...morePeople];
 
 const figureIds = new Map<string, number>();
 const figureId = (slug: string) => {
@@ -28,7 +30,7 @@ const daysAgo = (days: number, minutes = 0) =>
 
 /** The chats of everybody are in there, so an answer with words of another person is seen. */
 function tablesFor(person: Person, to: string): Tables {
-  const chats = people.flatMap(({ name, chats }) =>
+  const chats = everybody.flatMap(({ name, chats }) =>
     chats.map((chat, index) => ({ ...chat, id: `${name}-${index}`, name })),
   );
   const open = { id: OPEN_CHAT, name: person.name, to, title: "Open chat", daysAgo: 0, wrote: [] };
@@ -46,7 +48,7 @@ function tablesFor(person: Person, to: string): Tables {
   const figures = [...figureIds].map(([slug, id]) => ({
     ...{ id, slug, display_name: displayName(slug), is_active: true },
   }));
-  const users = people.map(({ name, preferences }) => ({
+  const users = everybody.map(({ name, preferences }) => ({
     ...{ id: name, preferences: preferences ?? {}, about_note: null, about_note_at: null },
   }));
   return { conversations, messages, figures, users };
@@ -190,7 +192,7 @@ THE ANSWER TO RATE: ${answer}`,
 }
 
 const wanted = process.argv.slice(2);
-const cases = people
+const cases = everybody
   .flatMap((person) => person.questions.map((question) => ({ person, question })))
   .filter(
     ({ person, question }) =>
