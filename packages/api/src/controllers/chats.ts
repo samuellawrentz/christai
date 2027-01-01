@@ -114,7 +114,10 @@ export const chats = (app: AppType) => {
       const abort = new AbortController();
       const result = streamText({
         abortSignal: abort.signal,
-        model: openrouter.chat(MODEL, { reasoning: { effort: "low" } }),
+        model: openrouter.chat(MODEL, {
+          reasoning: { effort: "low" },
+          provider: { sort: "latency" },
+        }),
         messages,
         tools: bibleTools,
         stopWhen: stepCountIs(MAX_STEPS),
@@ -193,8 +196,8 @@ export const chats = (app: AppType) => {
 
           await saveAssistantMessage();
 
-          // Generate title only for first exchange (no history exists)
-          if (!conversation.title && history.length === 0) {
+          // Generate title only for the first answered exchange
+          if (!conversation.title && !history.some((m) => m.role === "assistant")) {
             try {
               const title = await generateConversationTitle(message, text);
               await supabase.from("conversations").update({ title }).eq("id", conversationId);

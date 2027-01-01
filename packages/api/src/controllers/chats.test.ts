@@ -23,6 +23,9 @@ let insertFails = false;
 let inserted: { role: string; content: string }[] = [];
 let sentToModel: { role: string; content: string }[] = [];
 let alwaysCallsTools = false;
+let reply = "Peace.";
+let modelStopped = false;
+let historyFails = false;
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const realFetch = globalThis.fetch;
@@ -32,6 +35,14 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     const request = JSON.parse(init?.body as string);
     sentToModel = request.messages;
     await Bun.sleep(MODEL_MS);
+    if (insertFails) {
+      return new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener("abort", () => {
+          modelStopped = true;
+          reject(init.signal?.reason);
+        }),
+      );
+    }
     const chunk = (delta: object, finish_reason: string | null) =>
       `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
     if (alwaysCallsTools && request.tool_choice !== "none") {
@@ -43,7 +54,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       );
     }
     return new Response(
-      `${chunk({ role: "assistant", content: "Peace." }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
+      `${chunk({ role: "assistant", content: reply }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
       { headers: { "Content-Type": "text/event-stream" } },
     );
   }
@@ -58,12 +69,13 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   if (init?.method === "POST") {
     const row = JSON.parse(init.body as string);
     if (insertFails && row.role === "user") {
-      await Bun.sleep(30); // fails after the model is done
+      await Bun.sleep(30); // fails while the model works
       return json({ message: "blocked by RLS", code: "42501" }, 403);
     }
     inserted.push(row);
     return json({});
   }
+  if (historyFails) return json({ message: "down" }, 500);
   const rows = url.searchParams.get("order") === "timestamp.desc" ? stored.toReversed() : stored;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
@@ -84,7 +96,11 @@ const converse = () =>
 beforeEach(() => {
   insertFails = false;
   alwaysCallsTools = false;
+  historyFails = false;
+  modelStopped = false;
+  reply = "Peace.";
   inserted = [];
+  sentToModel = [];
 });
 
 test("the model gets the newest 10 messages, oldest first, then the new one", async () => {
@@ -107,12 +123,23 @@ test("a message that cannot be saved gets an error, not a reply", async () => {
   insertFails = true;
   const res = await converse();
   expect(res.status).toBe(500);
-  expect(await res.text()).not.toContain("Peace.");
-  await Bun.sleep(30);
+  expect(modelStopped).toBe(true);
   expect(inserted).toEqual([]);
 });
 
 test("the user gets words even when the model asks for a verse every time", async () => {
   alwaysCallsTools = true;
   expect(await (await converse()).text()).toContain("Peace.");
+});
+
+test("an empty reply is not saved", async () => {
+  reply = " ";
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
+});
+
+test("without the chat history there is an error, not an answer that forgot it", async () => {
+  historyFails = true;
+  expect((await converse()).status).toBe(500);
+  expect(sentToModel).toEqual([]);
 });
