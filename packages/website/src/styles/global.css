@@ -22,30 +22,30 @@
 }
 
 :root {
-  --color-blue: #1f3fd0;
-  --color-lemon: #ffd21f;
-  --color-green: #0b7a4b;
-  --color-sky: #dce6ff;
+  --color-blue: #264a8a;
+  --color-lemon: #f0cd78;
+  --color-green: #2c6b56;
+  --color-sky: #e3eaf1;
 
   /* Surfaces */
-  --color-parchment: #fbfcff;
-  --color-parchment-deep: #eef2ff;
+  --color-parchment: #fafbfc;
+  --color-parchment-deep: #eef2f6;
   --color-cream: #ffffff;
-  --color-ink: #101b4b;
-  --color-ink-soft: #1b2860;
+  --color-ink: #1a2740;
+  --color-ink-soft: #27364f;
 
   /* Gold leaf spectrum */
-  --color-ochre: #1f3fd0;
-  --color-ochre-dark: #1f3fd0;
-  --color-ochre-light: #ffd21f;
-  --color-gold: #ffd21f;
-  --color-gold-bright: #ffe26b;
+  --color-ochre: #264a8a;
+  --color-ochre-dark: #264a8a;
+  --color-ochre-light: #f0cd78;
+  --color-gold: #f0cd78;
+  --color-gold-bright: #f5dca0;
 
   /* Accents */
-  --color-terracotta: #0b7a4b;
-  --color-forest: #0b7a4b;
-  --color-stone: #4d5782;
-  --color-warm-gray: #37426f;
+  --color-terracotta: #2c6b56;
+  --color-forest: #2c6b56;
+  --color-stone: #56617a;
+  --color-warm-gray: #3c4860;
 
   /* Signature gradients */
   --gradient-sacred: linear-gradient(135deg, var(--color-gold) 0%, var(--color-ochre-dark) 55%, var(--color-terracotta) 120%);
