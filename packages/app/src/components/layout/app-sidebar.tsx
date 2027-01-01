@@ -38,7 +38,7 @@ export function AppSidebar() {
   const { on: musicOn, setOn: setMusicOn } = useMusic();
 
   // On a phone the sidebar covers the page that was just opened.
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   useEffect(() => {
     if (location.key) setOpenMobile(false);
   }, [location.key, setOpenMobile]);
@@ -50,7 +50,7 @@ export function AppSidebar() {
   const groupedChats = groupConversationsByDate(conversations.slice(0, 20));
 
   return (
-    <Sidebar>
+    <Sidebar side={isMobile ? "right" : "left"}>
       <SidebarHeader className="gap-3 p-4">
         <Brand />
         <Button asChild className="justify-start text-base">
