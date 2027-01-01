@@ -58,6 +58,8 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
   const checkBox = useRef<HTMLDivElement>(null);
   const check = useRef<ReturnType<typeof startCheck>>(null);
   const left = useRef(false);
+  /** HTTP status of the last message. 0: the browser got no response. */
+  const httpStatus = useRef(0);
   const { scrollRef, contentRef } = useStickToBottom();
 
   const [chat] = useState(
@@ -68,6 +70,11 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
           api: `${api.baseUrl}/public/chat`,
           // The API counts the messages in a cookie.
           credentials: "include",
+          fetch: (async (url, init) => {
+            const response = await fetch(url, init);
+            httpStatus.current = response.status;
+            return response;
+          }) as typeof fetch,
           prepareSendMessagesRequest: async ({ messages }) => ({
             body: {
               slug,
@@ -102,6 +109,7 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     const before = readFirstChats()[slug]?.before;
     setInput(typed);
     setProblem("");
+    httpStatus.current = 0;
     keepFirstChat(slug, { before, draft: typed || text });
     await chat.sendMessage({ text });
     // A late answer must not replace what the visitor writes when they come back.
@@ -115,7 +123,10 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     // Without our signature the answer cannot come along after sign-in: the text goes back to the field.
     chat.messages = earlier;
     setInput(typed || text);
-    setProblem(REASONS[chat.error?.message ?? ""] ?? "No answer came back. Send it again.");
+    setProblem(
+      REASONS[chat.error?.message ?? ""] ??
+        `No answer came back. Send it again. (Code ${httpStatus.current})`,
+    );
   };
 
   const write = (text: string) => {

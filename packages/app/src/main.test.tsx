@@ -59,6 +59,7 @@ async function answer(path: string, init?: RequestInit) {
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
+  if (path === "/public/chat" && refusal === "blocked") throw new TypeError("Load failed");
   if (path === "/public/chat" && refusal) return new Response(refusal, { status: 429 });
   if (path === "/chats/converse" || path === "/public/chat") {
     sent.push(init?.body as string);
@@ -534,8 +535,12 @@ test("a message that gets no answer goes back to the field, and waits there afte
   await openAsVisitor();
   await write("Are you there?");
   connectionBreaks();
-  await screen.findByText("No answer came back. Send it again.");
+  await screen.findByText("No answer came back. Send it again. (Code 200)");
   await draftShown("Are you there?");
+
+  refusal = "blocked";
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("No answer came back. Send it again. (Code 0)");
 
   refusal = "day";
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
