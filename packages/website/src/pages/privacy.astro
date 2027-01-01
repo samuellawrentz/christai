@@ -13,7 +13,7 @@ import Footer from '../components/sections/Footer.astro';
         <p>Your Trust, Kept Sacred</p>
         <h1 class="editorial-title">Privacy Policy</h1>
         <p class="editorial-dateline">
-          <strong>Last Updated:</strong> January 1, 2027 &nbsp;·&nbsp;
+          <strong>Last Updated:</strong> January 2, 2027 &nbsp;·&nbsp;
           <strong>Effective Date:</strong> December 31, 2024
         </p>
       </header>
@@ -79,6 +79,7 @@ import Footer from '../components/sections/Footer.astro';
             <li><strong>Usage Data:</strong> Conversation metadata (message count, timestamps), token usage counts</li>
             <li><strong>Authentication Data:</strong> Session tokens, user ID (system-generated)</li>
             <li><strong>Subscription Information:</strong> Plan type, subscription status (when applicable)</li>
+            <li><strong>Error Reports:</strong> If a reply fails, the app sends our server the error code, whether you were signed in, and which browser you use. We do not add your messages, user ID, or email.</li>
           </ul>
 
           <h3>2.3 Information We Do NOT Collect</h3>
@@ -128,6 +129,9 @@ import Footer from '../components/sections/Footer.astro';
             An OpenAI model, also reached through OpenRouter, writes the title of a new conversation. For this it gets your message and the first reply.
           </p>
           <p>
+            You can write two messages before you sign in. They go to the AI model in the same way, but we do not save them. They stay in your browser tab until you close it. If you sign in there, we save them as your first chat. To keep this free of abuse, we count messages for each internet connection. For this we keep a scrambled form of your IP address and delete it after the end of the day.
+          </p>
+          <p>
             <strong>Important:</strong> Every request tells OpenRouter to use only hosts that do not store your messages and do not train AI models on them.
           </p>
           <p>
@@ -165,7 +169,10 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>4.7 Cloudflare (Hosting)</h3>
           <p>
-            Cloudflare hosts our website, app and API, so your requests, including chat messages, pass through it.
+            Cloudflare hosts our website, app and API, so your requests, including chat messages, pass through it. It also forwards the emails you send us to our Gmail inbox.
+          </p>
+          <p>
+            When you open a chat without signing in, Cloudflare Turnstile checks that you are a person and not a program. For this, Cloudflare gets your IP address and technical details about your browser.
           </p>
           <p>
             <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare Privacy Policy</a>
@@ -215,7 +222,7 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>7.2 Account Deletion</h3>
           <p>
-            You have the right to request deletion of your account and all associated data. To request account deletion, please contact us at <a href="mailto:christianaisupport@gmail.com">christianaisupport@gmail.com</a> with the subject line "Account Deletion Request."
+            You have the right to request deletion of your account and all associated data. To request account deletion, please contact us at <a href="mailto:hello@talktojesustoday.com">hello@talktojesustoday.com</a> with the subject line "Account Deletion Request."
           </p>
           <p>Upon receiving your request, we will:</p>
           <ul>
@@ -226,7 +233,7 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>7.3 Data Portability</h3>
           <p>
-            You may request a copy of your data in a structured, machine-readable format by contacting us at <a href="mailto:christianaisupport@gmail.com">christianaisupport@gmail.com</a>.
+            You may request a copy of your data in a structured, machine-readable format by contacting us at <a href="mailto:hello@talktojesustoday.com">hello@talktojesustoday.com</a>.
           </p>
 
           <h3>7.4 GDPR Rights (European Users)</h3>
@@ -262,7 +269,7 @@ import Footer from '../components/sections/Footer.astro';
             Our Service is intended for users aged 13 and older. We do not knowingly collect personal information from children under 13 years of age.
           </p>
           <p>
-            If you are a parent or guardian and believe that your child under 13 has provided us with personal information, please contact us immediately at <a href="mailto:christianaisupport@gmail.com">christianaisupport@gmail.com</a>. We will take steps to delete such information from our systems.
+            If you are a parent or guardian and believe that your child under 13 has provided us with personal information, please contact us immediately at <a href="mailto:hello@talktojesustoday.com">hello@talktojesustoday.com</a>. We will take steps to delete such information from our systems.
           </p>
           <p>
             <strong>Note:</strong> While our app includes age group options ("teen," "adult," "senior"), the "teen" option is only for users aged 13-17. Users must be at least 13 to create an account.
@@ -313,6 +320,11 @@ import Footer from '../components/sections/Footer.astro';
             <li>Social media tracking pixels</li>
             <li>Marketing cookies</li>
           </ul>
+
+          <h3>10.3 Web App</h3>
+          <p>
+            If you write before you sign in, our app sets one cookie, <code>first_messages</code>. It counts your free messages and lasts 30 days.
+          </p>
         </section>
 
         <section id="international">
@@ -336,7 +348,7 @@ import Footer from '../components/sections/Footer.astro';
           </ul>
           <p>
             Data Controller: Leo<br />
-            Contact: <a href="mailto:christianaisupport@gmail.com">christianaisupport@gmail.com</a>
+            Contact: <a href="mailto:hello@talktojesustoday.com">hello@talktojesustoday.com</a>
           </p>
         </section>
 
@@ -362,7 +374,7 @@ import Footer from '../components/sections/Footer.astro';
             If you have any questions, concerns, or requests regarding this Privacy Policy or our data practices, please contact us:
           </p>
           <div class="editorial-card">
-            <p><strong>Email:</strong> <a href="mailto:christianaisupport@gmail.com">christianaisupport@gmail.com</a></p>
+            <p><strong>Email:</strong> <a href="mailto:hello@talktojesustoday.com">hello@talktojesustoday.com</a></p>
             <p><strong>Developer:</strong> Leo</p>
             <p style="margin-bottom:0"><strong>Website:</strong> <a href="https://talktojesustoday.com">https://talktojesustoday.com</a></p>
           </div>

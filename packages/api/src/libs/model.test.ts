@@ -196,6 +196,7 @@ test("a verse lookup goes back to the model, and the words of each step stay", a
       tool_calls: [{ id: "c", type: "function", function: call }],
     },
     { role: "tool", tool_call_id: "c", content: '{"text":"Text of John 3:16"}' },
+    { role: "system", content: expect.stringContaining("Write only what comes next") },
   ]);
 });
 
@@ -208,7 +209,7 @@ test("two lookups in one step each get their own verse", async () => {
   );
   expect(await shownBy(res)).toBe("Let me look.Peace.");
   expect(looked).toEqual([{ reference: "John 3:16" }, { reference: "Psalm 23:1" }]);
-  expect(asked[1]!.messages.slice(1)).toEqual([
+  expect(asked[1]!.messages.slice(1, 3)).toEqual([
     { role: "tool", tool_call_id: "a", content: '{"text":"Text of John 3:16"}' },
     { role: "tool", tool_call_id: "b", content: '{"text":"Text of Psalm 23:1"}' },
   ]);
@@ -222,6 +223,7 @@ test("broken lookup input goes back as an empty object, and the answer goes on",
     expect(asked[1]!.messages).toMatchObject([
       { tool_calls: [{ function: { arguments: "{}" } }] },
       { role: "tool", content: expect.stringContaining("error") },
+      { role: "system" },
     ]);
   }
   expect(errors).toEqual([]);

@@ -21,6 +21,7 @@ import { Opening, TO_JESUS } from "@/components/opening";
 import { ChatLayout } from "@/layouts/chat-layout";
 import { api } from "@/lib/api";
 import { keepFirstChat, readAnswered, readFirstChats, type SignedMessage } from "@/lib/first-chats";
+import { tellNoAnswer } from "@/lib/no-answer";
 import { startCheck } from "@/lib/turnstile";
 import { refusedByGoogle } from "@/pages/auth/login";
 import { useAuth } from "@/shared/hooks/use-auth";
@@ -54,9 +55,12 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
   );
   const [problem, setProblem] = useState("");
   const [leaving, setLeaving] = useState(false);
+  const [clickNeeded, setClickNeeded] = useState(false);
   const checkBox = useRef<HTMLDivElement>(null);
   const check = useRef<ReturnType<typeof startCheck>>(null);
   const left = useRef(false);
+  /** HTTP status of the last message. 0: the browser got no response. */
+  const httpStatus = useRef(0);
   const { scrollRef, contentRef } = useStickToBottom();
 
   const [chat] = useState(
@@ -67,6 +71,11 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
           api: `${api.baseUrl}/public/chat`,
           // The API counts the messages in a cookie.
           credentials: "include",
+          fetch: (async (url, init) => {
+            const response = await fetch(url, init);
+            httpStatus.current = response.status;
+            return response;
+          }) as typeof fetch,
           prepareSendMessagesRequest: async ({ messages }) => ({
             body: {
               slug,
@@ -85,14 +94,14 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
   const finished = !busy && messages.length >= FREE_ANSWERS * 2;
 
   useEffect(() => {
-    if (!checkBox.current) return;
+    if (!checkBox.current || chat.messages.length >= FREE_ANSWERS * 2) return;
     left.current = false;
-    check.current = startCheck(checkBox.current);
+    check.current = startCheck(checkBox.current, setClickNeeded);
     return () => {
       check.current?.stop();
       left.current = true;
     };
-  }, []);
+  }, [chat]);
 
   // `typed` is the person's own text when they pick a line instead. It stays in the field.
   const send = async (text: string, typed = "") => {
@@ -101,17 +110,28 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     const before = readFirstChats()[slug]?.before;
     setInput(typed);
     setProblem("");
+    httpStatus.current = 0;
     keepFirstChat(slug, { before, draft: typed || text });
     await chat.sendMessage({ text });
+    const signed = chat.messages.at(-1)?.metadata;
+    const reason = chat.error?.message ?? "";
+    // A refusal by the API is not a fault. The check can also fail here, before anything is sent.
+    if (!signed && !(httpStatus.current && REASONS[reason])) {
+      tellNoAnswer("visitor", reason === "check" ? "check" : httpStatus.current);
+    }
     // A late answer must not replace what the visitor writes when they come back.
     if (left.current) return;
 
-    const signed = chat.messages.at(-1)?.metadata;
+    // Not earlier: the check can show a box, which would push the answer up while it is being read.
+    if (signed && chat.messages.length >= FREE_ANSWERS * 2) check.current?.stop();
+    else check.current?.again();
     if (signed) return keepFirstChat(slug, { before: signed, draft: typed || undefined });
     // Without our signature the answer cannot come along after sign-in: the text goes back to the field.
     chat.messages = earlier;
     setInput(typed || text);
-    setProblem(REASONS[chat.error?.message ?? ""] ?? "No answer came back. Send it again.");
+    setProblem(
+      REASONS[reason] ?? `No answer came back. Send it again. (Code ${httpStatus.current})`,
+    );
   };
 
   const write = (text: string) => {
@@ -162,7 +182,9 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
                 })}
                 {waiting && (
                   <p role="status" className="text-muted-foreground">
-                    {name} is answering
+                    {clickNeeded
+                      ? "Please tick the box below, then your message is sent."
+                      : `${name} is answering`}
                   </p>
                 )}
               </div>

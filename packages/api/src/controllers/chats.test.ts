@@ -46,7 +46,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     const chunk = (delta: object, finish_reason: string | null) =>
       `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
     await Bun.sleep(MODEL_MS);
-    if (breaksAfterOpening && request.messages.at(-1).role === "tool") {
+    if (breaksAfterOpening && request.messages.some((m: { role: string }) => m.role === "tool")) {
       return json({ error: { message: "bad request", code: 400 } }, 400);
     }
     if (cutOff) {

@@ -30,8 +30,8 @@ function load() {
   return loading;
 }
 
-/** Checks that a person is writing. Each token is good for one message, so the next check starts early. */
-export function startCheck(box: HTMLElement) {
+/** Checks that a person is writing. Each token is good for one message: call `again` for the next one. */
+export function startCheck(box: HTMLElement, onClickNeeded: (needed: boolean) => void) {
   let id: string | undefined;
   let stopped = false;
   let give: (token: string) => void;
@@ -47,6 +47,7 @@ export function startCheck(box: HTMLElement) {
   };
   const begin = async () => {
     expect();
+    onClickNeeded(false);
     if (id) return window.turnstile?.reset(id);
     try {
       await load();
@@ -56,12 +57,15 @@ export function startCheck(box: HTMLElement) {
         // Shows a box only when the person must click something.
         appearance: "interaction-only",
         callback: (token: string) => {
+          onClickNeeded(false);
           give(token);
           // After an error Turnstile tries again by itself: this token is then the good one.
           next = Promise.resolve(token);
         },
         // A new token comes by itself.
         "expired-callback": expect,
+        "before-interactive-callback": () => onClickNeeded(true),
+        "after-interactive-callback": () => onClickNeeded(false),
         "unsupported-callback": () => fail(),
         "error-callback": () => {
           fail();
@@ -75,16 +79,12 @@ export function startCheck(box: HTMLElement) {
   begin();
 
   return {
-    async token() {
-      try {
-        return await next;
-      } finally {
-        begin();
-      }
-    },
+    token: () => next,
+    again: begin,
     stop() {
       stopped = true;
       if (id) window.turnstile?.remove(id);
+      id = undefined;
     },
   };
 }

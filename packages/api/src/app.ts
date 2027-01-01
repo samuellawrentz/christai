@@ -6,6 +6,7 @@ import { Elysia, ElysiaCustomStatusResponse } from "elysia";
 import { chats } from "./controllers/chats";
 import { conversations } from "./controllers/conversations";
 import { figures } from "./controllers/figures";
+import { noAnswer } from "./controllers/no-answer";
 import { publicChat } from "./controllers/public-chat";
 import { root as openRoutes } from "./controllers/root";
 import { users } from "./controllers/users";
@@ -22,6 +23,7 @@ export type AppType = ReturnType<typeof createApp>;
 
 const createApp = () => {
   return new Elysia()
+    .use(noAnswer)
     .use(
       logger({
         // The default loads the date rules of a language, a fifth of the CPU time of a first chat.
@@ -40,7 +42,8 @@ const createApp = () => {
           ...(process.env.EXTRA_CORS_ORIGIN ? [process.env.EXTRA_CORS_ORIGIN] : []),
         ],
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization"],
+        // The chat library sets User-Agent. Safari asks for it and blocks the message without it.
+        allowedHeaders: ["Content-Type", "Authorization", "User-Agent"],
         credentials: true,
         maxAge: 7200,
       }),
