@@ -82,7 +82,7 @@ export function ProfilePage() {
               )}
               <Button
                 variant="outline"
-                onClick={() => savePreference({ memory: remembers ? "off" : undefined })}
+                onClick={() => savePreference({ memory: remembers ? "off" : "on" })}
               >
                 {remembers ? "Turn memory off" : "Turn memory on"}
               </Button>
