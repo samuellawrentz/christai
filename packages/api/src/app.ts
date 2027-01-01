@@ -24,7 +24,8 @@ const createApp = () => {
   return new Elysia()
     .use(
       logger({
-        withTimestamp: true,
+        // The default loads the date rules of a language, a fifth of the CPU time of a first chat.
+        withTimestamp: () => new Date().toISOString(),
       }),
     )
     .use(
