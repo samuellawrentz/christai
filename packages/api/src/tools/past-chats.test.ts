@@ -103,7 +103,7 @@ test("words from the model cannot change the filter", async () => {
   await search("boss*,user_id.eq.ben),or=(role a% sister");
   const filter = asked.find(({ search }) => search.includes("&or="))!.searchParams;
   expect(filter.get("user_id")).toBe("eq.anna");
-  const words = ["boss", "user", "role", "sister"];
+  const words = ["boss", "user", "id", "eq", "ben"];
   expect(filter.getAll("or")).toEqual([`(${words.map((w) => `content.ilike.*${w}*`).join()})`]);
 });
 
