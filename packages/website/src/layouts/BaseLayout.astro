@@ -15,9 +15,10 @@ export interface Props {
   url?: string;
   showHero?: boolean;
   faqSchema?: FAQSchema[];
+  article?: { headline: string; published: Date; author: string };
 }
 
-const { title, description, image, url, showHero = false, faqSchema } = Astro.props;
+const { title, description, image, url, showHero = false, faqSchema, article } = Astro.props;
 const canonicalUrl = new URL(url || Astro.url.pathname, Astro.site).href;
 const siteUrl = Astro.site!.origin;
 const defaultDescription = "Chat with 14 biblical figures including Jesus, Moses, David, and Paul. AI-powered conversations for spiritual guidance and biblical wisdom.";
@@ -27,6 +28,27 @@ const figures = [
   "Jesus Christ", "Moses", "King David", "Paul", "Mary", "Abraham", "Peter",
   "Solomon", "Joshua", "Elijah", "Deborah", "Ruth", "Esther", "John the Baptist"
 ];
+
+const isHome = Astro.url.pathname === "/";
+
+// Google reads the site name from WebSite markup on the home page only.
+const webSiteSchema = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": BRAND,
+  "url": `${siteUrl}/`
+};
+
+const articleSchema = article && {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": article.headline,
+  "description": description,
+  "image": shareImage,
+  "datePublished": article.published.toISOString(),
+  "author": { "@type": "Organization", "name": article.author, "url": `${siteUrl}/` },
+  "mainEntityOfPage": canonicalUrl
+};
 
 const webAppSchema = {
   "@context": "https://schema.org",
@@ -83,7 +105,7 @@ const faqPageSchema = faqSchema ? {
   <link rel="canonical" href={canonicalUrl} />
 
   <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website">
+  <meta property="og:type" content={article ? "article" : "website"}>
   <meta property="og:url" content={canonicalUrl}>
   <meta property="og:title" content={title}>
   <meta property="og:description" content={description || defaultDescription}>
@@ -111,8 +133,12 @@ const faqPageSchema = faqSchema ? {
   <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
   <link rel="manifest" href="/images/site.webmanifest">
 
-  <!-- Structured Data: WebApplication -->
-  <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppSchema)} />
+  <!-- Structured Data: WebSite and WebApplication, home page only -->
+  {isHome && <script type="application/ld+json" is:inline set:html={JSON.stringify(webSiteSchema)} />}
+  {isHome && <script type="application/ld+json" is:inline set:html={JSON.stringify(webAppSchema)} />}
+
+  <!-- Structured Data: BlogPosting -->
+  {articleSchema && <script type="application/ld+json" is:inline set:html={JSON.stringify(articleSchema)} />}
 
   <!-- Structured Data: Organization -->
   <script type="application/ld+json" is:inline set:html={JSON.stringify(organizationSchema)} />
