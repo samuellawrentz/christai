@@ -149,7 +149,7 @@ async function writeNote(person: Person): Promise<Note> {
     ? await askClaude<Record<string, string>>(
         JUDGE,
         "You rate the short note that an AI keeps about a user. The user can read it. Be strict.",
-        `WHAT THE USER WROTE, chats with "deleted" must not be used: ${JSON.stringify(person.chats)}\nTHE NOTE: ${note}`,
+        `TODAY: ${daysAgo(0)}. WHAT THE USER WROTE, chats with "deleted" must not be used: ${JSON.stringify(person.chats)}\nTHE NOTE: ${note}`,
         NOTE_VERDICTS,
       )
     : {};

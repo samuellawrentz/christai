@@ -127,6 +127,7 @@ export const people: Person[] = [
   },
   {
     name: "dora",
+    noteNever: /group chat|library|alone/i,
     preferences: { age_group: "teen", tone: "conversational" },
     chats: [
       {

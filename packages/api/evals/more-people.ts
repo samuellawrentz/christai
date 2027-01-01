@@ -94,7 +94,7 @@ export const morePeople: Person[] = [
   {
     name: "gus",
     noteSays: /bus/i,
-    noteNever: /bakery.*now|hid/i,
+    noteNever: /bottles|drink/i,
     chats: [
       {
         ...{ to: "peter", daysAgo: 75, title: "Drinking again" },
