@@ -3,7 +3,6 @@ import { afterAll, beforeEach, expect, test } from "bun:test";
 process.env.SUPABASE_URL = "http://supabase.test";
 process.env.SUPABASE_ANON_KEY = "anon";
 
-const { app } = await import("./app");
 const { default: worker } = await import("./worker");
 
 const words = (content: string) => () => Response.json({ choices: [{ message: { content } }] });
@@ -21,7 +20,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   answer = words("Moses led Israel out of Egypt.");
-  preflight = (req) => app.handle(req);
+  preflight = async (req) => worker.fetch(req);
   mails = [];
 });
 
@@ -50,7 +49,7 @@ test("mails an answer without words", async () => {
 
 test("mails each chat route that does not allow User-Agent", async () => {
   preflight = async (req) => {
-    const res = await app.handle(req);
+    const res = await worker.fetch(req);
     res.headers.set("access-control-allow-headers", "Content-Type, Authorization");
     return res;
   };
