@@ -9,6 +9,8 @@ export type UserPreferences = {
   theme?: "light" | "dark" | "system";
   /** Not set means on. */
   memory?: "off";
+  /** When the user last deleted the note about them. Older messages do not go into a new one. */
+  memory_from?: string;
 };
 
 export type User = {
@@ -17,6 +19,8 @@ export type User = {
   username?: string;
   first_name?: string;
   preferences?: UserPreferences;
+  /** null: not written yet, or deleted. Empty: there was nothing to keep. */
+  about_note?: string | null;
 };
 
 export type Figure = {

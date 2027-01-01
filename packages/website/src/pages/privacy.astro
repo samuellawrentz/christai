@@ -123,7 +123,7 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>4.2 OpenRouter and AI Model Hosts (AI Processing)</h3>
           <p>
-            When you send a message, we send it through OpenRouter to a company that hosts the AI model. To write the reply, the model gets your message, the recent messages of that conversation and your preferences (age group, tone, Bible translation).
+            When you send a message, we send it through OpenRouter to a company that hosts the AI model. To write the reply, the model gets your message, the recent messages of that conversation, your preferences (age group, tone, Bible translation) and the titles and dates of your last 10 conversations. It can also search what you wrote in earlier conversations and read the messages it finds. All of this is yours only: a search never reaches another person's conversations, and conversations you deleted are left out.
           </p>
           <p>
             An OpenAI model, also reached through OpenRouter, writes the title of a new conversation. For this it gets your message and the first reply.
@@ -218,6 +218,9 @@ import Footer from '../components/sections/Footer.astro';
           <h3>7.1 Access and Update</h3>
           <p>
             You can access and update your profile information, preferences, and conversation settings directly within the mobile app.
+          </p>
+          <p>
+            Memory: if you delete a conversation, new chats can no longer use it. For the age "Child", earlier conversations are never used.
           </p>
 
           <h3>7.2 Account Deletion</h3>
