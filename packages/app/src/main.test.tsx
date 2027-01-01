@@ -122,23 +122,65 @@ test("an answer stays on the page when loading the chat again fails", async () =
   screen.getByText("I am with you.");
 });
 
-test("Ask again shows a saved answer that did not arrive, and does not ask twice", async () => {
-  fireEvent.change(screen.getByLabelText(/^Write to Jesus/), { target: { value: "Why?" } });
+const write = async (text: string) => {
+  const before = sent.length;
+  fireEvent.change(screen.getByLabelText(/^Write to Jesus/), { target: { value: text } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() => expect(sent).toHaveLength(2));
-  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Because"));
-  await screen.findByText("Because");
+  await waitFor(() => expect(sent).toHaveLength(before + 1));
+};
+const cutOff = async (text: string) => {
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words(text));
+  await screen.findByText(text);
   connectionBreaks();
   await screen.findByText(/The answer was cut off/);
+};
+const save = (...rows: string[]) => {
+  saved = rows.map((row) => {
+    const [role, content] = row.split(": ");
+    return { id: row, role, content };
+  });
+};
+const askAgain = () => fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+
+test("Ask again shows a saved answer that did not arrive, and does not ask twice", async () => {
+  await write("Why?");
+  await cutOff("Because");
 
   messagesFail = false;
-  saved = ["I feel alone.", "I am with you.", "Why?", "Because I love you."].map((content, i) => ({
-    id: `${i}`,
-    role: i % 2 ? "assistant" : "user",
-    content,
-  }));
-  fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
-  await screen.findByText("Because I love you.");
+  save("user: I feel alone.", "assistant: I am with you.", "user: Why?", "assistant: I love you.");
+  askAgain();
+  await screen.findByText("I love you.");
   expect(screen.queryAllByRole("alert").length).toBe(0);
   expect(sent).toHaveLength(2);
+});
+
+test("it also finds the saved answer after the same question failed to send before", async () => {
+  messagesFail = true;
+  await write("Where?");
+  connectionBreaks();
+  await screen.findByText(/No answer came back/);
+  await write("Where?");
+  await cutOff("Near");
+
+  messagesFail = false;
+  save("user: Why?", "assistant: I love you.", "user: Where?", "assistant: Near you.");
+  askAgain();
+  await screen.findByText("Near you.");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+  expect(screen.getAllByText("Where?")).toHaveLength(1);
+  expect(sent).toHaveLength(4);
+});
+
+test("Ask again sends the question again when no answer was saved", async () => {
+  save("user: Where?", "assistant: Near you.", "user: When?");
+  await write("When?");
+  await cutOff("No");
+
+  askAgain();
+  await waitFor(() => expect(sent).toHaveLength(6));
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Now."), { type: "finish" });
+  connectionEnds();
+  await screen.findByText("Now.");
+  await waitFor(() => expect(screen.queryAllByRole("alert").length).toBe(0));
+  expect(screen.getAllByText("When?")).toHaveLength(1);
 });

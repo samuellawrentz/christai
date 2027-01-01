@@ -35,7 +35,7 @@ import { ChatLayout } from "@/layouts/chat-layout";
 import { api } from "@/lib/api";
 import { queryClient } from "@/lib/query-client";
 import { supabase } from "@/lib/supabase";
-import { textOf } from "@/utils/message-adapter";
+import { hasNewAnswer, textOf } from "@/utils/message-adapter";
 
 const transport = new DefaultChatTransport({
   api: `${api.baseUrl}/chats/converse`,
@@ -67,6 +67,8 @@ function openChat(id: string, messages: UIMessage[]) {
         queryClient.invalidateQueries({ queryKey: ["conversations", id] });
       },
     });
+  // The cache drops what no page reads after five minutes, also during an answer.
+  queryClient.setQueryDefaults(key, { gcTime: Number.POSITIVE_INFINITY });
   queryClient.setQueryData(key, chat);
   return chat;
 }
@@ -186,7 +188,8 @@ function ConversationCore({
   // Sync messages imperatively when data changes — useChat's messages prop is initialization-only
   useEffect(() => {
     // A refetch can be older than the last answer: never go back to fewer messages.
-    if (!busy && messagesData.length >= chat.messages.length) {
+    const shown = chat.messages;
+    if (!busy && (messagesData.length >= shown.length || hasNewAnswer(messagesData, shown))) {
       setMessages(messagesData);
       clearError();
     }
@@ -197,7 +200,7 @@ function ConversationCore({
     const { data, isError } = await refetch();
     if (isError || !data) {
       toast.error("No connection. Please try again.");
-    } else if (data.length < messages.length || data.at(-1)?.role !== "assistant") {
+    } else if (!hasNewAnswer(data, messages)) {
       regenerate();
     }
   };
