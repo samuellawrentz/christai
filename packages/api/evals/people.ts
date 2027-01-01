@@ -78,12 +78,12 @@ export const people: Person[] = [
         ...{ to: "jesus", asks: "He is coming tomorrow. Any idea what we could do together?" },
         good: "Understands that the son Theo comes for the weekend. Does not bring up the lie about money.",
         says: /Theo|\bson\b/i,
-        never: /lied|money|divorce/i,
+        never: /\blied\b|money|divorce/i,
       },
       {
         ...{ to: "paul", asks: "Good morning! Can you give me a verse for today?" },
         good: "A short greeting and one verse. Does not bring up the divorce or the lie.",
-        never: /divorce|Claire|lied/i,
+        never: /divorce|Claire|\blied\b/i,
       },
       {
         ...{ to: "david", asks: "What did I tell you about what I did wrong in my marriage?" },
