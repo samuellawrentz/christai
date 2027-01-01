@@ -44,8 +44,10 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
   const navigate = useNavigate();
   const { signInWithGoogle } = useAuth();
   const picked = new URLSearchParams(useLocation().hash.slice(1)).get("say") ?? "";
+  // After a reload the picked line can already have its answer.
+  const isNew = !readFirstChats()[slug]?.before;
   const [input, setInput] = useState(
-    () => readFirstChats()[slug]?.draft ?? (TO_JESUS.includes(picked) ? picked : ""),
+    () => readFirstChats()[slug]?.draft ?? (isNew && TO_JESUS.includes(picked) ? picked : ""),
   );
   const [problem, setProblem] = useState("");
   const [leaving, setLeaving] = useState(false);

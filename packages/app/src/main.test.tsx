@@ -440,7 +440,7 @@ const openAsVisitor = async (waiting = {}) => {
   visit("/");
   await screen.findByRole("button", { name: "Continue with Google" });
   sessionStorage.setItem("first-chats", JSON.stringify(waiting));
-  visit("/chats/new/jesus");
+  visit(`/chats/new/jesus#say=${encodeURIComponent("I feel alone.")}`);
   await screen.findByRole("link", { name: "Sign in" });
 };
 const signed = (messages: number) => ({
@@ -511,6 +511,7 @@ test("a message that gets no answer goes back to the field, and waits there afte
 test("a visitor who reloads sees the answered messages again", async () => {
   await openAsVisitor({ jesus: { before: signed(2) } });
   await screen.findByText("line 1");
+  await draftShown("");
 });
 
 test("sign-out does not show the page of a visitor with the old text", async () => {
