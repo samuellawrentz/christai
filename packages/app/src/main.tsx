@@ -65,12 +65,6 @@ const PreferencesWrapper = lazyAt(SIGNED_IN, () =>
   import("./components/preferences-wrapper").then((m) => ({ default: m.PreferencesWrapper })),
 );
 
-declare global {
-  interface Window {
-    gtag: (command: string, targetId: string, config?: Record<string, unknown>) => void;
-  }
-}
-
 class PageErrorBoundary extends React.Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
 
@@ -87,20 +81,6 @@ class PageErrorBoundary extends React.Component<{ children: ReactNode }, { faile
       </main>
     );
   }
-}
-
-function RouteTracker() {
-  const location = useLocation();
-
-  useEffect(() => {
-    if (window.gtag) {
-      window.gtag("config", "G-F2FVEHRW7E", {
-        page_path: location.pathname + location.search,
-      });
-    }
-  }, [location]);
-
-  return null;
 }
 
 function ThemeInitializer() {
@@ -121,7 +101,6 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ThemeInitializer />
-        <RouteTracker />
         <Toaster position="top-right" />
         <PageErrorBoundary>
           <Suspense fallback={<Loader text="Loading..." />}>
