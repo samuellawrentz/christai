@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { conversationsApi } from "@/lib/api";
 import { APIError } from "@/lib/query-client";
 import { convertToUIMessages, withoutRepeats } from "@/utils/message-adapter";
+import { NOTE_QUERY_KEY, USER_QUERY_KEY } from "./use-user";
 
 const lastUsed = (chat: Conversation) =>
   new Date(chat.last_message_at || chat.updated_at).getTime();
@@ -70,6 +71,9 @@ export function useDeleteConversation() {
     onSuccess: (_, conversationId) => {
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
       queryClient.removeQueries({ queryKey: ["conversations", conversationId] });
+      // The note went with the chat. It is written again from the other chats.
+      queryClient.invalidateQueries({ queryKey: USER_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: NOTE_QUERY_KEY });
     },
     onError: (error) => {
       toast.error("Failed to delete conversation. Please try again.");

@@ -119,9 +119,12 @@ export const conversationsApi = {
 
 export const usersApi = {
   getMe: () => authenticatedRequest<User>("/users/me"),
-  updatePreferences: (preferences: UserPreferences) =>
+  /** `about_note: null` deletes the note about the user. */
+  updatePreferences: (preferences: UserPreferences, note?: { about_note?: null }) =>
     authenticatedRequest<User>("/users/me", {
       method: "PATCH",
-      body: JSON.stringify({ preferences }),
+      body: JSON.stringify({ preferences, ...note }),
     }),
+  refreshNote: () =>
+    authenticatedRequest<{ changed: boolean }>("/users/me/note", { method: "POST" }),
 };

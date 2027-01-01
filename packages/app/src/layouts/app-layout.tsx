@@ -4,9 +4,11 @@ import { Outlet } from "react-router-dom";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { Brand } from "@/components/layout/brand";
 import { useMusic, useMusicPlayer } from "@/hooks/use-music";
+import { useFreshNote } from "@/hooks/use-user";
 
 export function AppLayout() {
   useMusicPlayer();
+  useFreshNote();
   const { on, setOn } = useMusic();
 
   return (
