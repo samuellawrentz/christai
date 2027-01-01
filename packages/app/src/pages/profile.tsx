@@ -1,103 +1,61 @@
-"use client";
-
-import {
-  PREFERENCE_OPTIONS,
-  type PreferenceOptionItem,
-  type UserPreferences,
-} from "@christianai/shared";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@christianai/ui";
-import { useState } from "react";
-import { toast } from "sonner";
-import { PreferencesDialog } from "../components/preferences-dialog";
+import { PREFERENCE_OPTIONS, type PreferenceKey } from "@christianai/shared";
+import { Button } from "@christianai/ui";
 import { usePreferences } from "../hooks/use-preferences";
+import { useTheme } from "../hooks/use-theme";
+
+const QUESTIONS: [PreferenceKey, string, string?][] = [
+  [
+    "tone",
+    "How should they speak to you?",
+    "Used in every chat, with Jesus and with everyone else.",
+  ],
+  ["age_group", "How old are you?"],
+  ["bible_translation", "Which Bible should they quote?"],
+  ["theme", "Light or dark?"],
+];
 
 export function ProfilePage() {
-  const { user, savePreferences } = usePreferences();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const { user, preferences, savePreference } = usePreferences();
+  const { theme } = useTheme(preferences);
 
-  const handleSave = async (preferences: UserPreferences) => {
-    try {
-      await savePreferences(preferences);
-      setDialogOpen(false);
-      toast.success("Preferences saved");
-    } catch (error) {
-      toast.error("Preferences were not saved. Try again.");
-      throw error; // Re-throw to let dialog handle error state
-    }
-  };
-
-  const formatPreferenceValue = (key: string, value: string | undefined) => {
-    if (!value) return "Not set";
-
-    const option = PREFERENCE_OPTIONS[key as keyof typeof PREFERENCE_OPTIONS]?.find(
-      (opt: PreferenceOptionItem) => opt.value === value,
-    );
-
-    return option?.label ?? "Not set";
+  const choose = (key: PreferenceKey, value: string) => {
+    // A second tap takes the choice back. The colours always need one.
+    const takeBack = key !== "theme" && preferences[key] === value;
+    savePreference({ [key]: takeBack ? undefined : value });
   };
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="mb-6 font-display text-4xl font-extrabold tracking-tight">Preferences</h1>
-
-      <div className="space-y-6">
-        {/* User Info */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Account</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              <div>
-                <span className="font-medium">Email:</span> {user?.email}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Preferences */}
-        <Card>
-          <CardHeader>
-            <CardTitle>How you are spoken to</CardTitle>
-            <CardDescription>Used in every chat, with Jesus and with everyone else</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <span className="font-medium">Preferred Pronouns:</span>{" "}
-                  {formatPreferenceValue("pronouns", user?.preferences?.pronouns)}
-                </div>
-                <div>
-                  <span className="font-medium">Age Group:</span>{" "}
-                  {formatPreferenceValue("age_group", user?.preferences?.age_group)}
-                </div>
-                <div>
-                  <span className="font-medium">Conversation Tone:</span>{" "}
-                  {formatPreferenceValue("tone", user?.preferences?.tone)}
-                </div>
-                <div>
-                  <span className="font-medium">Bible Translation:</span>{" "}
-                  {formatPreferenceValue("bible_translation", user?.preferences?.bible_translation)}
-                </div>
-              </div>
-
-              <div className="pt-4">
-                <Button onClick={() => setDialogOpen(true)} disabled={!user}>
-                  Change
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+    <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">
+      <div>
+        <h1 className="font-display text-4xl font-extrabold tracking-tight">Preferences</h1>
+        <p className="mt-2 text-muted-foreground">
+          You can leave all of this empty. A tap saves, a second tap takes it back.
+        </p>
       </div>
 
-      <PreferencesDialog
-        open={dialogOpen}
-        initialPreferences={user?.preferences ?? undefined}
-        onSave={handleSave}
-        onCancel={() => setDialogOpen(false)}
-      />
+      {QUESTIONS.map(([key, question, hint]) => {
+        const chosen = preferences[key] ?? (key === "theme" ? theme : undefined);
+        return (
+          <fieldset key={key} disabled={!user}>
+            <legend className="font-display text-xl font-bold">{question}</legend>
+            {hint && <p className="text-muted-foreground">{hint}</p>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {PREFERENCE_OPTIONS[key].map(({ value, label }) => (
+                <Button
+                  key={value}
+                  variant={chosen === value ? "default" : "outline"}
+                  aria-pressed={chosen === value}
+                  onClick={() => choose(key, value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
+
+      <p className="text-muted-foreground">Signed in as {user?.email}</p>
     </main>
   );
 }
