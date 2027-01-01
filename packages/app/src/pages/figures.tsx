@@ -14,7 +14,7 @@ export function FiguresPage() {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 lg:px-8">
+    <main className="mx-auto max-w-6xl overflow-x-clip px-4 py-8 lg:px-8">
       <h1 className="mb-8 font-display text-4xl font-extrabold tracking-tight">
         Who do you want to talk to?
       </h1>
