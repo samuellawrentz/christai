@@ -1,6 +1,6 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
+import { Chat, useChat } from "@ai-sdk/react";
 import {
   Button,
   Dialog,
@@ -20,7 +20,7 @@ import {
 } from "@christianai/ui";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowDownIcon, CheckIcon, CopyIcon, Loader2, PencilIcon, ShareIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useStickToBottom } from "use-stick-to-bottom";
@@ -36,6 +36,41 @@ import { api } from "@/lib/api";
 import { queryClient } from "@/lib/query-client";
 import { supabase } from "@/lib/supabase";
 import { textOf } from "@/utils/message-adapter";
+
+const transport = new DefaultChatTransport({
+  api: `${api.baseUrl}/chats/converse`,
+  headers: async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    return { Authorization: `Bearer ${session?.access_token}` };
+  },
+  prepareSendMessagesRequest: ({ messages, id, body }) => {
+    const lastMessage = messages[messages.length - 1];
+    const message = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
+    return { body: { conversationId: id, message, ...(body || {}) } };
+  },
+});
+
+// Kept outside the page: an answer goes on when the user looks at another chat and comes back.
+const openChats = new Map<string, Chat<UIMessage>>();
+
+function openChat(id: string, messages: UIMessage[]) {
+  const chat =
+    openChats.get(id) ??
+    new Chat({
+      id,
+      messages,
+      transport,
+      // The first answer also gives the chat its title.
+      onFinish: () => {
+        queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
+        queryClient.invalidateQueries({ queryKey: ["conversations", id] });
+      },
+    });
+  openChats.set(id, chat);
+  return chat;
+}
 
 export const ConversationPage = () => {
   const params = useParams<{ conversationId: string }>();
@@ -87,7 +122,7 @@ function ConversationLoader({
     error,
   } = useConversationMessages(conversationId);
 
-  if (error) {
+  if (error && !messagesData) {
     return (
       <div className="absolute inset-0 grid place-items-center">
         <p className="text-center">This chat did not load. Check your connection and reload.</p>
@@ -140,38 +175,8 @@ function ConversationCore({
   const updateTitle = useUpdateTitle();
   const createShare = useCreateShare();
 
-  // Memoize transport - stable reference
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: `${api.baseUrl}/chats/converse`,
-        headers: async () => {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
-          return { Authorization: `Bearer ${session?.access_token}` };
-        },
-        prepareSendMessagesRequest: ({ messages: uiMessages, id, body }) => {
-          const lastMessage = uiMessages[uiMessages.length - 1];
-          const messageText = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
-          return {
-            body: { conversationId: id, message: messageText, ...(body || {}) },
-          };
-        },
-      }),
-    [],
-  );
-
-  const { messages, sendMessage, regenerate, status, setMessages } = useChat({
-    id: conversationId,
-    messages: messagesData,
-    transport,
-    // The first answer also gives the chat its title.
-    onFinish: () => {
-      queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
-      queryClient.invalidateQueries({ queryKey: ["conversations", conversationId] });
-    },
-  });
+  const [chat] = useState(() => openChat(conversationId, messagesData));
+  const { messages, sendMessage, regenerate, status, setMessages } = useChat({ chat });
   const busy = status === "submitted" || status === "streaming";
   const lastMessage = messages.at(-1);
   const answered = lastMessage?.role === "assistant" && !!textOf(lastMessage).trim();

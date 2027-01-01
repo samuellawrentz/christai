@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { toast } from "sonner";
 import { conversationsApi } from "@/lib/api";
-import { convertToUIMessages } from "@/utils/message-adapter";
+import { convertToUIMessages, withoutRepeats } from "@/utils/message-adapter";
 
 const lastUsed = (chat: Conversation) =>
   new Date(chat.last_message_at || chat.updated_at).getTime();
@@ -54,7 +54,7 @@ export function useConversationMessages(conversationId: string) {
     queryKey: ["conversations", conversationId, "messages"],
     queryFn: () => conversationsApi.getMessages(conversationId),
     enabled: !!conversationId,
-    select: (data) => convertToUIMessages(data),
+    select: (data) => convertToUIMessages(withoutRepeats(data)),
     staleTime: 5000, // 5 seconds - short enough to get recent messages
     refetchOnMount: true, // Always check for updates on mount
   });
