@@ -1,7 +1,34 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createBibleTools } from "./bible";
 
+// Stands in for the two public Bible APIs: they limit requests, and then the tests failed.
+const VERSE = {
+  reference: "John 3:16",
+  text: "For God so loved the world",
+  translation_name: "King James Version",
+};
+const REPLIES: Record<string, unknown> = {
+  "https://bible-api.com/John%203%3A16?translation=kjv": VERSE,
+  "https://bible-api.com/data/kjv/random": VERSE,
+  "https://bolls.life/v2/find/KJV?search=love&limit=5": {
+    results: [
+      { book: 43, chapter: 3, verse: 16, text: "God so <mark>loved</mark><S>25</S> the world" },
+    ],
+  },
+};
+
 describe("Bible Tools", () => {
+  const realFetch = globalThis.fetch;
+  beforeAll(() => {
+    globalThis.fetch = (async (url: string) => {
+      const reply = REPLIES[url];
+      return reply ? Response.json(reply) : new Response("not found", { status: 404 });
+    }) as unknown as typeof fetch;
+  });
+  afterAll(() => {
+    globalThis.fetch = realFetch;
+  });
+
   const tools = createBibleTools("kjv");
 
   // Mock execution options for testing
@@ -32,7 +59,7 @@ describe("Bible Tools", () => {
     const result = (await tools.searchBible.execute!({ query: "love" }, mockOptions)) as any;
     expect(result).toHaveProperty("results");
     expect(Array.isArray(result.results)).toBe(true);
-    expect(result.results.length).toBeGreaterThan(0);
+    expect(result.results).toEqual([{ reference: "43:3:16", text: "God so loved the world" }]);
   });
 
   test("getRandomVerse should return a verse", async () => {
