@@ -89,6 +89,14 @@ async function* readPieces(body: ReadableStream<Uint8Array>, hasWords: () => boo
   }
 }
 
+function isJson(text: string) {
+  try {
+    return !!JSON.parse(text);
+  } catch {
+    return false;
+  }
+}
+
 /** Reads one model answer. Words go to `onText` in groups, because each event costs CPU time. */
 async function readStep(res: Response, onText: (words: string) => void) {
   const decoder = new TextDecoder();
@@ -133,6 +141,10 @@ async function readStep(res: Response, onText: (words: string) => void) {
   read(rest);
   send();
   if (!finished) throw new Error("Model answer was cut off");
+  for (const { function: fn } of calls.filter(Boolean)) {
+    // Arguments go back to the model in the next step, and a host refuses broken ones.
+    if (!isJson(fn.arguments)) fn.arguments = "{}";
+  }
   return { text, calls: calls.filter(Boolean), tokens };
 }
 
@@ -140,7 +152,7 @@ async function runTool(tools: Record<string, ChatTool>, call: ToolCall): Promise
   let output: unknown;
   try {
     const { parameters, execute } = tools[call.function.name]!;
-    const input = JSON.parse(call.function.arguments || "{}");
+    const input = JSON.parse(call.function.arguments);
     const missing = parameters.required?.find((name) => typeof input[name] !== "string");
     if (missing) throw new Error(`No ${missing}`);
     output = await execute(input);

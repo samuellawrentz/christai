@@ -31,6 +31,7 @@ let historyFails = false;
 let breaksAfterOpening = false;
 let cutOff = false;
 let modelIsFast = false;
+let toolArguments = ['{"refer', 'ence":"John 3:16"}'];
 let title: string | null = "t";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
@@ -63,9 +64,18 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     }
     if (alwaysCallsTools && request.tool_choice !== "none") {
       const call = { index: 0, id: "c", type: "function" };
-      const fn = { name: "getBibleVerse", arguments: '{"reference":"John 3:16"}' };
+      const calls = toolArguments.map((part, i) =>
+        chunk(
+          {
+            tool_calls: [
+              { ...call, function: { name: i ? "" : "getBibleVerse", arguments: part } },
+            ],
+          },
+          null,
+        ),
+      );
       return new Response(
-        `${chunk({ role: "assistant", content: opening }, null)}${chunk({ tool_calls: [{ ...call, function: fn }] }, "tool_calls")}data: [DONE]\n\n`,
+        `${chunk({ role: "assistant", content: opening }, null)}${calls.join("")}${chunk({}, "tool_calls")}data: [DONE]\n\n`,
         { headers: { "Content-Type": "text/event-stream" } },
       );
     }
@@ -119,6 +129,7 @@ beforeEach(() => {
   breaksAfterOpening = false;
   cutOff = false;
   modelIsFast = false;
+  toolArguments = ['{"refer', 'ence":"John 3:16"}'];
   title = "t";
   modelStopped = false;
   reply = "Peace.";
@@ -220,4 +231,14 @@ test("the app waits until there are words", async () => {
   alwaysCallsTools = true;
   const body = await (await converse()).text();
   expect(body.match(/"text-start"/g)).toHaveLength(1);
+});
+
+test("a tool call without usable input does not end the answer", async () => {
+  alwaysCallsTools = true;
+  toolArguments = ['{"refer'];
+  expect(await (await converse()).text()).toContain("Peace.");
+  expect(sentToModel.slice(-2)).toMatchObject([
+    { tool_calls: [{ function: { arguments: "{}" } }] },
+    { role: "tool", content: expect.stringContaining("error") },
+  ]);
 });
