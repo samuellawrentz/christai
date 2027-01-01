@@ -48,7 +48,8 @@ Return only the title, no quotes or extra text.`;
 /**
  * Fallback title: truncated first user message
  */
-function getFallbackTitle(userMessage: string): string {
+export function getFallbackTitle(userMessage: string): string {
   const truncated = userMessage.slice(0, MAX_TITLE_LENGTH - 3);
-  return truncated.length < userMessage.length ? `${truncated}...` : truncated;
+  // The cut can leave half an emoji, which the database refuses.
+  return truncated.length < userMessage.length ? `${truncated.toWellFormed()}...` : truncated;
 }
