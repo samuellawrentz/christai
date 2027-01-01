@@ -247,7 +247,6 @@ bun --bun run build
 - **Logs**: GitHub Actions logs
 
 ### App
-- **Analytics**: Google Analytics (G-F2FVEHRW7E)
 - **Uptime**: Vercel dashboard
 - **Logs**: Vercel deployment logs
 - **Speed**: Vercel Analytics (free tier)
