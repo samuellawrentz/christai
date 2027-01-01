@@ -40,7 +40,7 @@ export const chats = (app: AppType) => {
         supabase.from("users").select("preferences").eq("id", userId).single(),
         supabase
           .from("messages")
-          .select("role, content")
+          .select("id, role, content")
           .eq("conversation_id", conversationId)
           .order("timestamp", { ascending: false })
           .limit(MESSAGE_HISTORY_LIMIT),
@@ -68,10 +68,10 @@ export const chats = (app: AppType) => {
       const history = historyResult.data.reverse();
       // "Ask again" sends a question that is already saved and has no answer: use the saved one.
       // Older chats can hold it more than once.
-      let isRetry = false;
+      let savedQuestion: { id: string } | undefined;
       while (history.at(-1)?.role === "user" && history.at(-1)?.content === message) {
-        history.pop();
-        isRetry = true;
+        const same = history.pop();
+        savedQuestion ??= same;
       }
       const userPreferences = userData?.preferences || {};
 
@@ -88,8 +88,8 @@ export const chats = (app: AppType) => {
       // Save user message to database (trigger auto-updates conversation metadata).
       // Promise.resolve sends it now, so it runs while the model starts.
       // .select().single() ensures RLS-blocked inserts surface as errors
-      const savingUserMessage = isRetry
-        ? { error: null }
+      const savingUserMessage = savedQuestion
+        ? { data: savedQuestion, error: null }
         : Promise.resolve(
             supabase
               .from("messages")
@@ -137,7 +137,8 @@ export const chats = (app: AppType) => {
           }
 
           // An answer without its question must not stay in the chat.
-          if ((await savingUserMessage).error) return;
+          const question = await savingUserMessage;
+          if (question.error) return;
 
           const durationMs = Date.now() - startTime;
 
@@ -151,20 +152,28 @@ export const chats = (app: AppType) => {
 
           // Save assistant message with retry and exponential backoff
           // .select().single() ensures RLS-blocked inserts surface as errors
-          const saveAssistantMessage = async (attempt = 1, maxAttempts = 3): Promise<void> => {
+          // Says if the answer is saved.
+          const saveAssistantMessage = async (attempt = 1, maxAttempts = 3): Promise<boolean> => {
             // The first try can still be running when the user asks again or writes on. So an answer
             // is saved only while its question is the last message. shortcut: requests that cross
             // within moments can still save twice, only a unique key in the database would stop that.
-            const { data: newest } = await supabase
+            const { data: newest, error: newestError } = await supabase
               .from("messages")
-              .select("role, content")
+              .select("id")
               .eq("conversation_id", conversationId)
               .order("timestamp", { ascending: false })
               .limit(1)
               .maybeSingle();
-            if (newest && (newest.role !== "user" || newest.content !== message)) {
+            if (newest && newest.id !== question.data.id) {
               log.chat.info("Late answer not saved", { conversationId });
-              return;
+              return false;
+            }
+            // A second answer is better than none, so the answer is saved also without the check.
+            if (newestError) {
+              log.chat.error("Could not check for a newer message", {
+                conversationId,
+                error: newestError.message,
+              });
             }
 
             const { error } = await supabase
@@ -196,9 +205,10 @@ export const chats = (app: AppType) => {
                 conversationId,
               });
             }
+            return !error;
           };
 
-          await saveAssistantMessage();
+          if (!(await saveAssistantMessage())) return;
 
           // Generate title only for the first answered exchange
           if (!conversation.title && !history.some((m) => m.role === "assistant")) {

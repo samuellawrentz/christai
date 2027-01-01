@@ -31,6 +31,7 @@ let historyFails = false;
 let unanswered: string[] = [];
 let modelWait: Promise<void> | undefined;
 let writesOnWhileSaving = false;
+let checkFails = false;
 let breaksAfterOpening = false;
 let cutOff = false;
 let hostFails = false;
@@ -119,11 +120,16 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       return json({ message: "down" }, 500);
     }
     inserted.push(row);
-    return json({});
+    return json({ id: stored.length + unanswered.length + inserted.length });
   }
   if (historyFails) return json({ message: "down" }, 500);
   if (!title) return json([]);
-  const all = [...stored, ...unanswered.map((content) => ({ role: "user", content })), ...inserted];
+  if (checkFails && url.searchParams.get("limit") === "1") return json({ message: "down" }, 500);
+  const all = [
+    ...stored,
+    ...unanswered.map((content) => ({ role: "user", content })),
+    ...inserted,
+  ].map((row, i) => ({ id: i + 1, ...row }));
   const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
@@ -145,6 +151,7 @@ beforeEach(() => {
   unanswered = [];
   modelWait = undefined;
   writesOnWhileSaving = false;
+  checkFails = false;
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
@@ -286,7 +293,11 @@ test("a new question after an unanswered one is saved and sent with it", async (
 });
 
 test("an answer that comes late, after the user asked again or wrote on, is not saved", async () => {
-  for (const next of ["new question", "another question"]) {
+  for (const then of [
+    ["new question"],
+    ["another question"],
+    ["another question", "new question"],
+  ]) {
     inserted = [];
     let modelGoesOn = () => {};
     modelWait = new Promise((resolve) => {
@@ -297,13 +308,14 @@ test("an answer that comes late, after the user asked again or wrote on, is not 
 
     modelWait = undefined;
     reply = "In time.";
-    await (await converse(next)).text();
+    for (const next of then) await (await converse(next)).text();
     modelGoesOn();
     await first;
 
+    const asked = then[0] === "new question" ? [] : ["new question"];
     expect(inserted.map((m) => m.content)).toEqual([
-      ...new Set(["new question", next]),
-      "In time.",
+      ...asked,
+      ...then.flatMap((next) => [next, "In time."]),
     ]);
   }
 });
@@ -313,4 +325,10 @@ test("an answer is not saved on the second attempt when the user wrote on meanwh
   await (await converse()).text();
   await Bun.sleep(600);
   expect(inserted.map((m) => m.content)).toEqual(["new question", "another question"]);
+});
+
+test("the answer is saved also when the check for newer messages fails", async () => {
+  checkFails = true;
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user", "assistant"]);
 });
