@@ -197,10 +197,13 @@ function ConversationCore({
 
   // The answer can be saved although it did not arrive. Then the effect above shows it.
   const askAgain = async () => {
+    const questions = () => chat.messages.filter(({ role }) => role === "user").length;
+    const before = questions();
     const { data, isError } = await refetch();
+    if (questions() !== before) return; // The user wrote something new in the meantime.
     if (isError || !data) {
       toast.error("No connection. Please try again.");
-    } else if (!hasNewAnswer(data, messages)) {
+    } else if (!hasNewAnswer(data, chat.messages)) {
       regenerate();
     }
   };

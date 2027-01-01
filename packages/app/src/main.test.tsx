@@ -20,12 +20,14 @@ const chats = [old];
 const sent: string[] = [];
 let saved: object[] = [];
 let messagesFail = false;
+let messagesWait: Promise<void> | undefined;
 let modelSends: (...events: object[]) => void;
 let connectionEnds: () => void;
 let connectionBreaks: () => void;
 const words = (delta: string) => ({ type: "text-delta", id: "t", delta });
 
-function answer(path: string, init?: RequestInit) {
+async function answer(path: string, init?: RequestInit) {
+  if (path === "/auth/v1/logout") return new Response(null, { status: 204 });
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
   if (path === "/figures/jesus") return Response.json({ data: jesus });
@@ -35,6 +37,7 @@ function answer(path: string, init?: RequestInit) {
   }
   if (path === "/conversations") return Response.json({ data: chats });
   if (path.endsWith("/messages")) {
+    await messagesWait;
     return messagesFail
       ? Response.json({ message: "gone" }, { status: 404 })
       : Response.json({ data: path.includes(chat.id) ? saved : [] });
@@ -85,6 +88,7 @@ document.body.innerHTML = '<div id="root"></div>';
 const { screen, fireEvent, waitFor } = await import("@testing-library/react");
 
 const { queryClient } = await import("./lib/query-client");
+const { useAuthStore } = await import("./shared/hooks/use-auth");
 
 test("a new account can write to Jesus at once, without questions first", async () => {
   await import("./main");
@@ -146,6 +150,11 @@ test("Ask again shows a saved answer that did not arrive, and does not ask twice
   await write("Why?");
   await cutOff("Because");
 
+  askAgain();
+  await screen.findByText("No connection. Please try again.");
+  screen.getByText("Because");
+  expect(sent).toHaveLength(2);
+
   messagesFail = false;
   save("user: I feel alone.", "assistant: I am with you.", "user: Why?", "assistant: I love you.");
   askAgain();
@@ -183,4 +192,28 @@ test("Ask again sends the question again when no answer was saved", async () => 
   await screen.findByText("Now.");
   await waitFor(() => expect(screen.queryAllByRole("alert").length).toBe(0));
   expect(screen.getAllByText("When?")).toHaveLength(1);
+});
+
+test("Ask again does nothing when the user wrote something new in the meantime", async () => {
+  await write("Who?");
+  await cutOff("He");
+  let go = () => {};
+  messagesWait = new Promise((resolve) => {
+    go = resolve;
+  });
+  askAgain();
+  await write("How?");
+  go();
+  await messagesWait;
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("So."), { type: "finish" });
+  connectionEnds();
+  await screen.findByText("So.");
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  expect(sent).toHaveLength(8);
+});
+
+test("sign-out clears the chats from memory", async () => {
+  expect(queryClient.getQueriesData({ queryKey: ["conversations", chat.id] })).not.toBeEmpty();
+  await useAuthStore.getState().signOut();
+  expect(queryClient.getQueriesData({ queryKey: ["conversations", chat.id] })).toBeEmpty();
 });
