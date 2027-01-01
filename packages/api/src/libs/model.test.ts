@@ -3,8 +3,10 @@ import { parseJsonEventStream, readUIMessageStream, uiMessageChunkSchema } from 
 import { askModel, streamAnswer } from "./model";
 
 const realFetch = globalThis.fetch;
+let errors: string[] = [];
 afterEach(() => {
   globalThis.fetch = realFetch;
+  errors = [];
 });
 
 const chunk = (content: string, finish_reason: string | null = null) =>
@@ -18,33 +20,29 @@ function answerFrom(
   globalThis.fetch = (async (_: string, init: RequestInit) =>
     new Response(
       new ReadableStream({
-        start(out) {
-          for (const piece of pieces) out.enqueue(piece);
+        type: "bytes",
+        start(out: ReadableByteStreamController) {
+          for (const piece of pieces) out.enqueue(piece.slice());
           if (pieces.length) out.close();
-          init.signal!.addEventListener("abort", () => out.error(init.signal!.reason));
+          else init.signal!.addEventListener("abort", () => out.error(init.signal!.reason));
         },
-      }),
+      } as object),
     )) as unknown as typeof fetch;
   return streamAnswer({
     request: { model: "m", messages: [], max_tokens: 1, temperature: 0 },
-    tools: {},
-    maxSteps: 1,
     abort,
     onFinish,
     onError: (error) => {
-      throw error;
+      errors.push(String(error));
     },
   });
 }
 
-test("the app's own reader gets every word, also when letters are cut between pieces", async () => {
-  const sent = `: OPENROUTER PROCESSING\n\n${chunk("Peace é")}${chunk(" 🕊 be")}${chunk(" with you", "stop")}data: [DONE]\n\n`;
-  const bytes = Array.from(new TextEncoder().encode(sent), (byte) => new Uint8Array([byte]));
-  let saved = "";
-  const res = answerFrom(bytes, async ({ text }) => {
-    saved = text;
-  });
+const sent = `: OPENROUTER PROCESSING\n\n${chunk("Peace é")}${chunk(" 🕊 be")}${chunk(" with you", "stop")}data: [DONE]\n\n`;
+const singleBytes = Array.from(new TextEncoder().encode(sent), (byte) => new Uint8Array([byte]));
 
+/** What the app shows, read with the app's own library. */
+async function shownBy(res: Response) {
   const chunks = parseJsonEventStream({
     stream: res.body!,
     schema: uiMessageChunkSchema,
@@ -60,8 +58,58 @@ test("the app's own reader gets every word, also when letters are cut between pi
   for await (const message of readUIMessageStream({ stream: chunks })) {
     shown = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
   }
-  expect(shown).toBe("Peace é 🕊 be with you");
-  expect(saved).toBe(shown);
+  return shown;
+}
+
+test("the app gets every word, also when letters are cut between pieces", async () => {
+  let saved = "";
+  const res = answerFrom(singleBytes, async ({ text }) => {
+    saved = text;
+  });
+  expect(await shownBy(res)).toBe("Peace é 🕊 be with you");
+  expect(saved).toBe("Peace é 🕊 be with you");
+  expect(errors).toEqual([]);
+});
+
+test("the Cloudflare way of reading gets every word too", async () => {
+  const reader = ReadableStreamBYOBReader.prototype as ReadableStreamBYOBReader & {
+    readAtLeast?: (bytes: number, view: Uint8Array<ArrayBuffer>) => Promise<object>;
+  };
+  const asked: number[] = [];
+  reader.readAtLeast = async function (bytes, view) {
+    asked.push(bytes);
+    const all: number[] = [];
+    while (all.length < bytes) {
+      const { done, value } = await this.read(new Uint8Array(view.length));
+      if (done) return { done: !all.length, value: new Uint8Array(all) };
+      all.push(...value);
+    }
+    return { done: false, value: new Uint8Array(all) };
+  };
+  try {
+    expect(await shownBy(answerFrom(singleBytes))).toBe("Peace é 🕊 be with you");
+    expect(asked).toContain(3000);
+  } finally {
+    delete reader.readAtLeast;
+  }
+});
+
+test("an answer that breaks off shows its words and an error, and is not finished", async () => {
+  const failed = { error: { message: "down" }, choices: [{ finish_reason: "error" }] };
+  for (const [end, error] of [
+    ["", "Error: Model answer was cut off"],
+    [`data: ${JSON.stringify(failed)}\n\n`, "Error: down"],
+  ] as const) {
+    let finished = false;
+    const res = answerFrom([new TextEncoder().encode(chunk("Half an") + end)], async () => {
+      finished = true;
+    });
+    const body = await res.text();
+    expect(body).toContain('"delta":"Half an"');
+    expect(body).toContain('"type":"error"');
+    expect(errors.pop()).toBe(error);
+    expect(finished).toBe(false);
+  }
 });
 
 test("a reader of a stopped answer does not wait forever", async () => {

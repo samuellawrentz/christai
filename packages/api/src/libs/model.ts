@@ -1,4 +1,3 @@
-import { log } from "./logger";
 import { PRIVATE_HOSTS } from "./openrouter";
 
 const CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -6,10 +5,7 @@ const MAX_TRIES = 3;
 const SEND_EVERY_MS = 100;
 const READ_BYTES = 3000;
 
-type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
-type Message =
-  | { role: "system" | "user" | "assistant"; content: string; tool_calls?: ToolCall[] }
-  | { role: "tool"; tool_call_id: string; content: string };
+type Message = { role: "system" | "user" | "assistant"; content: string };
 
 export type ModelRequest = {
   model: string;
@@ -20,27 +16,17 @@ export type ModelRequest = {
   reasoning?: { enabled: boolean };
 };
 
-export type ChatTool = {
-  description: string;
-  parameters: { required?: string[]; [key: string]: unknown };
-  // biome-ignore lint/suspicious/noExplicitAny: the model writes the input
-  execute: (input: any, options?: unknown) => Promise<unknown>;
-};
-
 type Chunk = {
   error?: { message?: string };
   usage?: { total_tokens?: number };
   choices?: {
     finish_reason?: string | null;
-    delta?: {
-      content?: string | null;
-      tool_calls?: { index: number; id?: string; function?: Partial<ToolCall["function"]> }[];
-    };
+    delta?: { content?: string | null };
   }[];
 };
 
 export async function askModel(
-  request: ModelRequest & { stream?: boolean; tools?: object[]; tool_choice?: string },
+  request: ModelRequest & { stream?: boolean },
   signal?: AbortSignal,
 ): Promise<Response> {
   for (let attempt = 1; ; attempt++) {
@@ -87,18 +73,9 @@ async function* readPieces(body: ReadableStream<Uint8Array>, hasWords: () => boo
   }
 }
 
-function isJson(text: string) {
-  try {
-    return !!JSON.parse(text);
-  } catch {
-    return false;
-  }
-}
-
 /** Reads one model answer. Words go to `onText` in groups, because each event costs CPU time. */
-async function readStep(res: Response, onText: (words: string) => void) {
+async function readAnswer(res: Response, onText: (words: string) => void) {
   const decoder = new TextDecoder();
-  const calls: ToolCall[] = [];
   let text = "";
   let sent = 0;
   let sentAt = 0;
@@ -116,11 +93,6 @@ async function readStep(res: Response, onText: (words: string) => void) {
     if (chunk.usage) tokens = chunk.usage.total_tokens;
     if (choice?.finish_reason) finished = true;
     if (choice?.delta?.content) text += choice.delta.content;
-    for (const { index, id, function: part } of choice?.delta?.tool_calls ?? []) {
-      calls[index] ??= { id: id ?? "", type: "function", function: { name: "", arguments: "" } };
-      calls[index].function.name ||= part?.name ?? "";
-      calls[index].function.arguments += part?.arguments ?? "";
-    }
   };
   const send = () => {
     if (text.length === sent) return;
@@ -133,32 +105,18 @@ async function readStep(res: Response, onText: (words: string) => void) {
     rest += decoder.decode(bytes, { stream: true });
     const lines = rest.split("\n");
     rest = lines.pop() ?? "";
-    lines.forEach(read);
+    try {
+      lines.forEach(read);
+    } catch (error) {
+      send(); // The words before the error are still worth showing.
+      throw error;
+    }
     if (Date.now() - sentAt >= SEND_EVERY_MS) send();
   }
   read(rest);
   send();
   if (!finished) throw new Error("Model answer was cut off");
-  for (const { function: fn } of calls.filter(Boolean)) {
-    // Arguments go back to the model in the next step, and a host refuses broken ones.
-    if (!isJson(fn.arguments)) fn.arguments = "{}";
-  }
-  return { text, calls: calls.filter(Boolean), tokens };
-}
-
-async function runTool(tools: Record<string, ChatTool>, call: ToolCall): Promise<Message> {
-  let output: unknown;
-  try {
-    const { parameters, execute } = tools[call.function.name]!;
-    const input = JSON.parse(call.function.arguments);
-    const missing = parameters.required?.find((name) => typeof input[name] !== "string");
-    if (missing) throw new Error(`No ${missing}`);
-    output = await execute(input);
-  } catch (error) {
-    log.tools.error("Tool call did not work", { tool: call.function.name, error: String(error) });
-    output = { error: true, message: "This tool call did not work" };
-  }
-  return { role: "tool", tool_call_id: call.id, content: JSON.stringify(output) };
+  return { text, tokens };
 }
 
 /**
@@ -168,53 +126,24 @@ async function runTool(tools: Record<string, ChatTool>, call: ToolCall): Promise
  */
 export function streamAnswer(options: {
   request: ModelRequest;
-  tools: Record<string, ChatTool>;
-  maxSteps: number;
   abort: AbortController;
-  onFinish: (answer: { text: string; tokens?: number; steps: number }) => Promise<void>;
+  onFinish: (answer: { text: string; tokens?: number }) => Promise<void>;
   onError: (error: unknown) => void;
 }): Response {
-  const { request, tools, maxSteps, abort } = options;
+  const { request, abort } = options;
   const encoder = new TextEncoder();
-  const toolList = Object.entries(tools).map(([name, { description, parameters }]) => ({
-    type: "function",
-    function: { name, description, parameters },
-  }));
-
   const answer = async (send: (event: object) => void) => {
-    const messages = [...request.messages];
-    const texts: string[] = [];
-    let tokens: number | undefined;
-    let steps = 0;
-    for (let goOn = true; goOn && steps < maxSteps; ) {
-      steps++;
-      const id = `text-${steps}`;
-      send({ type: "start-step" });
-      // Without "none" the model can spend every step on tools and the reply stays empty.
-      const tool_choice = steps === maxSteps ? "none" : "auto";
-      const res = await askModel(
-        { ...request, messages, tools: toolList, tool_choice, stream: true },
-        abort.signal,
-      );
-      // The app shows that it waits until "text-start", so that goes out with the first words.
-      let started = false;
-      const step = await readStep(res, (delta) => {
-        if (!started) send({ type: "text-start", id });
-        started = true;
-        send({ type: "text-delta", id, delta });
-      });
-      if (started) send({ type: "text-end", id });
-      send({ type: "finish-step" });
-      tokens = step.tokens;
-      if (step.text.trim()) texts.push(step.text.trim());
-      goOn = step.calls.length > 0;
-      if (goOn && steps < maxSteps) {
-        messages.push({ role: "assistant", content: step.text, tool_calls: step.calls });
-        messages.push(...(await Promise.all(step.calls.map((call) => runTool(tools, call)))));
-      }
-    }
-    // The model often writes before it looks up a verse, so every step can hold words.
-    await options.onFinish({ text: texts.join("\n\n"), tokens, steps });
+    const id = "text";
+    const res = await askModel({ ...request, stream: true }, abort.signal);
+    // The app shows that it waits until "text-start", so that goes out with the first words.
+    let started = false;
+    const { text, tokens } = await readAnswer(res, (delta) => {
+      if (!started) send({ type: "text-start", id });
+      started = true;
+      send({ type: "text-delta", id, delta });
+    });
+    if (started) send({ type: "text-end", id });
+    await options.onFinish({ text: text.trim(), tokens });
   };
 
   const body = new ReadableStream<Uint8Array>({
