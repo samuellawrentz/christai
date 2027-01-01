@@ -61,7 +61,7 @@ async function answer(path: string, init?: RequestInit) {
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
-  if (path === "/public/chat" && refusal === "blocked") throw new TypeError("Load failed");
+  if (/chat$|converse$/.test(path) && refusal === "blocked") throw new TypeError("Load failed");
   if (path === "/public/chat" && refusal) return new Response(refusal, { status: 429 });
   if (path === "/chats/converse" || path === "/public/chat") {
     sent.push(init?.body as string);
@@ -196,6 +196,11 @@ const save = (...rows: string[]) => {
     return { id: row, role, content };
   });
 };
+/** A report comes half a second after the message: first let those of earlier tests come. */
+const onlyNewReports = async () => {
+  await Bun.sleep(510);
+  told = [];
+};
 const askAgain = () => fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
 
 test("Ask again shows a saved answer that did not arrive, and does not ask twice", async () => {
@@ -270,6 +275,22 @@ test("Ask again does nothing when the user wrote something new in the meantime",
   await screen.findByText("So.");
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
   expect(sent).toHaveLength(8);
+});
+
+test("the app tells the API when an answer ends early or the browser blocks the message", async () => {
+  await onlyNewReports();
+  save("user: How?", "assistant: So.");
+  await write("Where to?");
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Up"));
+  await screen.findByText("Up");
+  connectionEnds();
+  await waitFor(() => expect(told).toEqual(["member 200"]));
+
+  refusal = "blocked";
+  fireEvent.change(screen.getByLabelText(/^Write to Jesus/), { target: { value: "Still?" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(told).toEqual(["member 200", "member 0"]));
+  refusal = "";
 });
 
 test("the music plays until the user turns it off, and the app remembers that", async () => {
@@ -550,7 +571,7 @@ test("a visitor with no free answers left is not checked again", async () => {
 });
 
 test("a message that gets no answer goes back to the field, and waits there after sign-in", async () => {
-  told = [];
+  await onlyNewReports();
   await openAsVisitor();
   await write("Are you there?");
   connectionBreaks();
