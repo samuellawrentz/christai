@@ -17,11 +17,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@christianai/ui";
-import { MessageCircle, Moon, Plus, Settings, Sun, Users } from "lucide-react";
+import { MessageCircle, Moon, Plus, Settings, Sun, Users, Volume2, VolumeX } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Brand } from "@/components/layout/brand";
 import { useConversations } from "@/hooks/use-conversations";
+import { useMusic } from "@/hooks/use-music";
 import { useTheme } from "@/hooks/use-theme";
 import { useUser } from "@/hooks/use-user";
 import { useAuth } from "@/shared/hooks/use-auth";
@@ -33,6 +34,8 @@ export function AppSidebar() {
   const location = useLocation();
   const { data: conversations = [] } = useConversations();
   const { resolvedTheme, setTheme } = useTheme(user?.preferences);
+
+  const { on: musicOn, setOn: setMusicOn } = useMusic();
 
   // On a phone the sidebar covers the page that was just opened.
   const { setOpenMobile } = useSidebar();
@@ -119,6 +122,12 @@ export function AppSidebar() {
                 <Moon className="w-4 h-4" />
               )}
               <span>{resolvedTheme === "dark" ? "Light colours" : "Dark colours"}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={() => setMusicOn(!musicOn)}>
+              {musicOn ? <Volume2 /> : <VolumeX />}
+              {musicOn ? "Turn music off" : "Turn music on"}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
