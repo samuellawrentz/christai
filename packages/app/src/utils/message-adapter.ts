@@ -35,7 +35,7 @@ export const hasNewAnswer = (saved: UIMessage[], shown: UIMessage[]) => {
   );
 };
 
-/** "Ask again" saves the question a second time. Show it once. */
+/** In older chats "Ask again" saved the question a second time. Show it once. */
 export const withoutRepeats = <T extends Pick<Message, "role" | "content">>(messages: T[]) =>
   messages.filter(({ role, content }, i) => {
     const before = messages[i - 1];

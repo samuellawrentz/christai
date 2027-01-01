@@ -28,6 +28,10 @@ let reply = "Peace.";
 let opening = "";
 let modelStopped = false;
 let historyFails = false;
+let unanswered: string[] = [];
+let modelWait: Promise<void> | undefined;
+let writesOnWhileSaving = false;
+let checkFails = false;
 let breaksAfterOpening = false;
 let cutOff = false;
 let hostFails = false;
@@ -45,6 +49,8 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     sentToModel = request.messages;
     const chunk = (delta: object, finish_reason: string | null) =>
       `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    const words = reply;
+    await modelWait;
     await Bun.sleep(MODEL_MS);
     if (breaksAfterOpening && request.messages.some((m: { role: string }) => m.role === "tool")) {
       return json({ error: { message: "bad request", code: 400 } }, 400);
@@ -88,7 +94,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       );
     }
     return new Response(
-      `${chunk({ role: "assistant", content: reply }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
+      `${chunk({ role: "assistant", content: words }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
       { headers: { "Content-Type": "text/event-stream" } },
     );
   }
@@ -108,12 +114,23 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       await Bun.sleep(30); // fails while the model works
       return json({ message: "blocked by RLS", code: "42501" }, 403);
     }
+    if (writesOnWhileSaving && row.role === "assistant") {
+      writesOnWhileSaving = false;
+      inserted.push({ role: "user", content: "another question" });
+      return json({ message: "down" }, 500);
+    }
     inserted.push(row);
-    return json({});
+    return json({ id: stored.length + unanswered.length + inserted.length });
   }
   if (historyFails) return json({ message: "down" }, 500);
   if (!title) return json([]);
-  const rows = url.searchParams.get("order") === "timestamp.desc" ? stored.toReversed() : stored;
+  if (checkFails && url.searchParams.get("limit") === "1") return json({ message: "down" }, 500);
+  const all = [
+    ...stored,
+    ...unanswered.map((content) => ({ role: "user", content })),
+    ...inserted,
+  ].map((row, i) => ({ id: i + 1, ...row }));
+  const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
 afterAll(() => {
@@ -121,16 +138,20 @@ afterAll(() => {
 });
 
 const { app } = await import("../app");
-const converse = () =>
+const converse = (message = "new question") =>
   app.handle(
     new Request("http://api.test/chats/converse", {
       method: "POST",
       headers: { Authorization: "Bearer token", "Content-Type": "application/json" },
-      body: JSON.stringify({ conversationId, message: "new question" }),
+      body: JSON.stringify({ conversationId, message }),
     }),
   );
 
 beforeEach(() => {
+  unanswered = [];
+  modelWait = undefined;
+  writesOnWhileSaving = false;
+  checkFails = false;
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
@@ -215,14 +236,14 @@ test("an answer that breaks off gives an error and is not saved", async () => {
   cutOff = false;
   hostFails = true;
   expect(await (await converse()).text()).toContain('"type":"error"');
-  expect(inserted.map((m) => m.role)).toEqual(["user", "user"]);
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
 
   hostFails = false;
   alwaysCallsTools = true;
   opening = "I hear you.";
   breaksAfterOpening = true;
   expect(await (await converse()).text()).toContain('"type":"error"');
-  expect(inserted.map((m) => m.role)).toEqual(["user", "user", "user"]);
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
 });
 
 test("the verse goes back to the model with the call it belongs to", async () => {
@@ -255,4 +276,59 @@ test("a tool call without usable input does not end the answer", async () => {
     { tool_calls: [{ function: { arguments: "{}" } }] },
     { role: "tool", content: expect.stringContaining("error") },
   ]);
+});
+
+test("asking again after no answer does not save or send the question twice", async () => {
+  unanswered = ["new question", "new question"];
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["assistant"]);
+  expect(sentToModel.filter((m) => m.content === "new question")).toHaveLength(1);
+});
+
+test("a new question after an unanswered one is saved and sent with it", async () => {
+  unanswered = ["earlier question"];
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user", "assistant"]);
+  expect(sentToModel.slice(-2).map((m) => m.content)).toEqual(["earlier question", "new question"]);
+});
+
+test("an answer that comes late, after the user asked again or wrote on, is not saved", async () => {
+  for (const then of [
+    ["new question"],
+    ["another question"],
+    ["another question", "new question"],
+  ]) {
+    inserted = [];
+    let modelGoesOn = () => {};
+    modelWait = new Promise((resolve) => {
+      modelGoesOn = resolve;
+    });
+    reply = "Late.";
+    const first = (await converse()).text();
+
+    modelWait = undefined;
+    reply = "In time.";
+    for (const next of then) await (await converse(next)).text();
+    modelGoesOn();
+    await first;
+
+    const asked = then[0] === "new question" ? [] : ["new question"];
+    expect(inserted.map((m) => m.content)).toEqual([
+      ...asked,
+      ...then.flatMap((next) => [next, "In time."]),
+    ]);
+  }
+});
+
+test("an answer is not saved on the second attempt when the user wrote on meanwhile", async () => {
+  writesOnWhileSaving = true;
+  await (await converse()).text();
+  await Bun.sleep(600);
+  expect(inserted.map((m) => m.content)).toEqual(["new question", "another question"]);
+});
+
+test("the answer is saved also when the check for newer messages fails", async () => {
+  checkFails = true;
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user", "assistant"]);
 });
