@@ -30,6 +30,7 @@ let modelStopped = false;
 let historyFails = false;
 let unanswered = "";
 let breaksAfterOpening = false;
+let answeredMeanwhile = false;
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const realFetch = globalThis.fetch;
@@ -84,6 +85,9 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     return json({});
   }
   if (historyFails) return json({ message: "down" }, 500);
+  if (answeredMeanwhile && url.searchParams.get("limit") === "1") {
+    return json([{ role: "assistant" }]);
+  }
   const all = unanswered ? [...stored, { role: "user", content: unanswered }] : stored;
   const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
@@ -108,6 +112,7 @@ beforeEach(() => {
   historyFails = false;
   unanswered = "";
   breaksAfterOpening = false;
+  answeredMeanwhile = false;
   modelStopped = false;
   reply = "Peace.";
   opening = "";
@@ -191,4 +196,11 @@ test("an answer that breaks off is not saved, so the question can be asked again
   breaksAfterOpening = true;
   await (await converse()).text();
   expect(inserted.map((m) => m.role)).toEqual(["user"]);
+});
+
+test("asking again while the first answer is still coming saves one answer", async () => {
+  unanswered = "new question";
+  answeredMeanwhile = true;
+  await (await converse()).text();
+  expect(inserted).toEqual([]);
 });

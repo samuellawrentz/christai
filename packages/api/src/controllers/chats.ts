@@ -61,7 +61,6 @@ export const chats = (app: AppType) => {
       }
       const history = historyResult.data.reverse();
       // "Ask again" sends a question that is already saved and has no answer: use the saved one.
-      // shortcut: two requests running at once can still save two answers, a lock needs a new column.
       const last = history.at(-1);
       const isRetry = last?.role === "user" && last.content === message;
       if (isRetry) history.pop();
@@ -158,6 +157,18 @@ export const chats = (app: AppType) => {
           if (!text) {
             log.chat.error("Model returned no text", { conversationId, finishReason });
             return;
+          }
+
+          // The first try can still be running when the user asks again: keep one answer.
+          if (isRetry) {
+            const { data: newest } = await supabase
+              .from("messages")
+              .select("role")
+              .eq("conversation_id", conversationId)
+              .order("timestamp", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (newest?.role === "assistant") return;
           }
 
           const durationMs = Date.now() - startTime;
