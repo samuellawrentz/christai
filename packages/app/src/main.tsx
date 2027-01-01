@@ -55,9 +55,6 @@ const SIGNED_IN = /^\/(home|chats|figures|profile)/;
 const AppLayout = lazyAt(SIGNED_IN, () =>
   import("./layouts/app-layout").then((m) => ({ default: m.AppLayout })),
 );
-const PreferencesWrapper = lazyAt(SIGNED_IN, () =>
-  import("./components/preferences-wrapper").then((m) => ({ default: m.PreferencesWrapper })),
-);
 
 class PageErrorBoundary extends React.Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -110,14 +107,12 @@ function App() {
               <Route path="/share/:token" element={<SharePage />} />
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
-                  <Route element={<PreferencesWrapper />}>
-                    <Route path="/home" element={<NewConversationPage />} />
-                    <Route path="/chats" element={<ChatsListPage />} />
-                    <Route path="/chats/new/:slug" element={<NewConversationPage />} />
-                    <Route path="/chats/:conversationId" element={<ConversationPage />} />
-                    <Route path="/figures" element={<FiguresPage />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                  </Route>
+                  <Route path="/home" element={<NewConversationPage />} />
+                  <Route path="/chats" element={<ChatsListPage />} />
+                  <Route path="/chats/new/:slug" element={<NewConversationPage />} />
+                  <Route path="/chats/:conversationId" element={<ConversationPage />} />
+                  <Route path="/figures" element={<FiguresPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
                 </Route>
               </Route>
             </Routes>

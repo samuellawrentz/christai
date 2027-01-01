@@ -1,19 +1,11 @@
 "use client";
 
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-  Button,
-  Message,
-  MessageContent,
-  MessageResponse,
-  ScrollArea,
-} from "@christianai/ui";
+import { Button, Message, MessageContent, MessageResponse, ScrollArea } from "@christianai/ui";
 import type { UIMessage } from "ai";
-import { ArrowDownIcon, ArrowRightIcon, Loader2 } from "lucide-react";
+import { ArrowDownIcon, Loader2 } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { Window } from "@/components/window";
 import { usePublicShare } from "@/hooks/use-conversations";
 
 type ShareConversation = {
@@ -84,29 +76,18 @@ export const SharePage = () => {
     <main className="max-w-4xl w-full mx-auto px-4 py-8 h-screen flex flex-col">
       {/* Header */}
       <header className="flex items-center gap-3 pb-6 border-b border-border">
-        <Avatar className="h-12 w-12">
-          <AvatarImage src={figure?.avatar_url} alt={figure?.display_name} />
-          <AvatarFallback>{figure?.display_name?.[0]}</AvatarFallback>
-        </Avatar>
+        <Window
+          name={figure?.display_name ?? ""}
+          src={figure?.avatar_url}
+          className="w-12 shrink-0 border-2"
+        />
         <div className="flex flex-col flex-1">
-          <h1 className="font-semibold text-xl">
-            {conversation?.title || "Untitled Conversation"}
+          <h1 className="font-display text-2xl font-bold">
+            {conversation?.title || `Talk with ${figure?.display_name}`}
           </h1>
           <span className="text-sm text-muted-foreground">{figure?.display_name}</span>
         </div>
-        <div className="px-3 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-          Read-only
-        </div>
       </header>
-
-      {/* Background figure image */}
-      <div className="fixed -right-[470px] top-[50%] object-contain opacity-60 dark:opacity-40 pointer-events-none">
-        <img
-          src={figure?.avatar_url}
-          alt={`${figure?.display_name} avatar`}
-          className="object-top [mask-image:linear-gradient(to_left,black_0%,black_30%,black_70%,transparent_100%),linear-gradient(to_top,black_0%,black_30%,black_90%,transparent_100%)] [mask-composite:intersect]"
-        />
-      </div>
 
       {/* Messages container */}
       <ScrollArea ref={stickToBottomInstance.scrollRef} className="flex-1 my-6">
@@ -120,7 +101,7 @@ export const SharePage = () => {
               const textContent = message.parts.find((part) => part.type === "text")?.text || "";
               return (
                 <Message key={message.id} from={message.role}>
-                  <MessageContent className="bg-transparent">
+                  <MessageContent>
                     <MessageResponse>{textContent}</MessageResponse>
                   </MessageContent>
                 </Message>
@@ -142,16 +123,13 @@ export const SharePage = () => {
 
       {/* CTA Footer */}
       <footer className="mt-auto pt-6 border-t border-border">
-        <div className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/30 dark:to-purple-950/30 rounded-lg p-6 text-center">
-          <h2 className="text-lg font-semibold mb-2">Want to have your own conversation?</h2>
+        <div className="rounded-2xl bg-secondary p-6 text-center">
+          <h2 className="mb-2 font-display text-2xl font-bold">What would you say?</h2>
           <p className="text-muted-foreground text-sm mb-4">
-            Join ChristianAI to chat with {figure?.display_name} and other biblical figures
+            An AI answered in this chat. Start your own with {figure?.display_name}.
           </p>
           <Button asChild size="lg">
-            <a href="/signup" className="inline-flex items-center gap-2">
-              Start your own conversation
-              <ArrowRightIcon className="size-4" />
-            </a>
+            <a href={figure?.slug ? `/chats/new/${figure.slug}` : "/home"}>Start a chat</a>
           </Button>
         </div>
       </footer>
