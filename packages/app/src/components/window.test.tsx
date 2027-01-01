@@ -14,4 +14,6 @@ test("a person with a cut-out is found by name or by picture address", () => {
 
 test("everyone else keeps their own picture", () => {
   expect(pictureOf("Noah", "/images/noah.webp")).toBe("/images/noah.webp");
+  // The API sends null for a person without a picture.
+  expect(pictureOf("Noah", null as never)).toBeUndefined();
 });

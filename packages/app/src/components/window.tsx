@@ -14,8 +14,8 @@ interface WindowProps {
 const IN_FRONT: PersonSlug[] = ["jesus", "moses"];
 
 /** A chat knows only the name and the picture address of its person. */
-const personOf = (name: string, src = "") =>
-  IN_FRONT.find((slug) => name.startsWith(PEOPLE[slug]) || src.endsWith(`/${slug}.webp`));
+const personOf = (name: string, src?: string) =>
+  IN_FRONT.find((slug) => name.startsWith(PEOPLE[slug]) || src?.endsWith(`/${slug}.webp`));
 
 const Glass = ({ lit, className }: { lit?: boolean; className?: string }) => (
   <svg
