@@ -32,8 +32,8 @@ export async function askClaude<T>(
 
 const ANSWER = {
   type: "object",
+  // The calls come first: else the model writes an answer before it thinks of a tool.
   properties: {
-    text: { type: "string", description: "What the person reads. May be empty before a tool call" },
     calls: {
       type: "array",
       description: "The tools to call now. Empty when the answer is complete",
@@ -43,8 +43,9 @@ const ANSWER = {
         required: ["name", "arguments"],
       },
     },
+    text: { type: "string", description: "What the person reads. May be empty before a tool call" },
   },
-  required: ["text", "calls"],
+  required: ["calls", "text"],
 };
 
 type Request = {
