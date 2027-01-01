@@ -1,0 +1,96 @@
+import { afterAll, beforeEach, expect, test } from "bun:test";
+
+process.env.SUPABASE_URL = "http://supabase.test";
+process.env.SUPABASE_ANON_KEY = "anon";
+process.env.OPENROUTER_API_KEY = "key";
+
+const DB_MS = Number(process.env.FAKE_DB_MS ?? 0);
+const MODEL_MS = Number(process.env.FAKE_MODEL_MS ?? 0);
+const conversationId = "3f0c1b52-7c0e-4f6e-9a55-0d6b6a1c9e11";
+const figure = {
+  id: 1,
+  slug: "jesus",
+  display_name: "Jesus",
+  description: "",
+  is_active: true,
+};
+const stored = Array.from({ length: 12 }, (_, i) => ({
+  role: i % 2 ? "assistant" : "user",
+  content: `old ${i}`,
+}));
+
+let insertFails = false;
+let inserted: { role: string; content: string }[] = [];
+let sentToModel: { role: string; content: string }[] = [];
+
+const json = (data: unknown, status = 200) => Response.json(data, { status });
+const realFetch = globalThis.fetch;
+globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) => {
+  const url = new URL(input instanceof Request ? input.url : input);
+  if (url.hostname === "openrouter.ai") {
+    sentToModel = JSON.parse(init?.body as string).messages;
+    await Bun.sleep(MODEL_MS);
+    const chunk = (delta: object, finish_reason: string | null) =>
+      `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    return new Response(
+      `${chunk({ role: "assistant", content: "Peace." }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  }
+  await Bun.sleep(DB_MS);
+  const table = url.pathname.split("/").pop();
+  if (table === "user") return json({ id: "u1", aud: "authenticated" });
+  if (table === "users") return json({ preferences: {} });
+  if (table === "figures") return json(figure);
+  if (table === "conversations")
+    return json({ id: conversationId, figure_id: 1, title: "t", figures: figure });
+  if (init?.method === "POST") {
+    if (insertFails) return json({ message: "blocked by RLS", code: "42501" }, 403);
+    inserted.push(JSON.parse(init.body as string));
+    return json({});
+  }
+  const rows = url.searchParams.get("order") === "timestamp.desc" ? stored.toReversed() : stored;
+  return json(rows.slice(0, Number(url.searchParams.get("limit"))));
+}) as typeof fetch;
+afterAll(() => {
+  globalThis.fetch = realFetch;
+});
+
+const { app } = await import("../app");
+const converse = () =>
+  app.handle(
+    new Request("http://api.test/chats/converse", {
+      method: "POST",
+      headers: { Authorization: "Bearer token", "Content-Type": "application/json" },
+      body: JSON.stringify({ conversationId, message: "new question" }),
+    }),
+  );
+
+beforeEach(() => {
+  insertFails = false;
+  inserted = [];
+});
+
+test("the model gets the newest 10 messages, oldest first, then the new one", async () => {
+  const start = performance.now();
+  const body = await (await converse()).text();
+  if (DB_MS) console.log(`reply after ${Math.round(performance.now() - start)} ms`);
+
+  expect(body).toContain("Peace.");
+  expect(sentToModel.slice(1).map((m) => m.content)).toEqual([
+    ...stored.slice(2).map((m) => m.content),
+    "new question",
+  ]);
+  expect(inserted.map((m) => [m.role, m.content])).toEqual([
+    ["user", "new question"],
+    ["assistant", "Peace."],
+  ]);
+});
+
+test("a message that cannot be saved gets an error, not a reply", async () => {
+  insertFails = true;
+  const res = await converse();
+  expect(res.status).toBe(500);
+  expect(await res.text()).not.toContain("Peace.");
+  expect(inserted).toEqual([]);
+});
