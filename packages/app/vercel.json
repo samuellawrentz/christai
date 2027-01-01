@@ -9,13 +9,13 @@
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "app\\.christianai\\.world" }],
       "destination": "https://app.talktojesustoday.com/$1",
-      "permanent": true
+      "statusCode": 301
     },
     {
       "source": "/(.*)",
       "has": [{ "type": "host", "value": "(www\\.)?christianai\\.world" }],
       "destination": "https://talktojesustoday.com/$1",
-      "permanent": true
+      "statusCode": 301
     }
   ],
   "rewrites": [
