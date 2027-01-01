@@ -139,17 +139,17 @@ export const chats = (app: AppType) => {
           // An answer without its question must not stay in the chat.
           if ((await savingUserMessage).error) return;
 
-          // The first try can still be running when the user asks again: keep the answer that
-          // came first. shortcut: two answers in the same moment are both saved, a unique key in
-          // the database would stop that.
+          // The first try can still be running when the user asks again or writes on. So an answer
+          // is saved only while its question is the last message. shortcut: requests that cross
+          // within moments can still save twice, only a unique key in the database would stop that.
           const { data: newest } = await supabase
             .from("messages")
-            .select("role")
+            .select("role, content")
             .eq("conversation_id", conversationId)
             .order("timestamp", { ascending: false })
             .limit(1)
             .maybeSingle();
-          if (newest?.role === "assistant") return;
+          if (newest && (newest.role !== "user" || newest.content !== message)) return;
 
           const durationMs = Date.now() - startTime;
 

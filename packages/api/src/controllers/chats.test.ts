@@ -29,7 +29,7 @@ let opening = "";
 let modelStopped = false;
 let historyFails = false;
 let unanswered: string[] = [];
-let answeredMeanwhile = false;
+let modelWait: Promise<void> | undefined;
 let breaksAfterOpening = false;
 let cutOff = false;
 let hostFails = false;
@@ -47,6 +47,8 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     sentToModel = request.messages;
     const chunk = (delta: object, finish_reason: string | null) =>
       `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    const words = reply;
+    await modelWait;
     await Bun.sleep(MODEL_MS);
     if (breaksAfterOpening && request.messages.some((m: { role: string }) => m.role === "tool")) {
       return json({ error: { message: "bad request", code: 400 } }, 400);
@@ -90,7 +92,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       );
     }
     return new Response(
-      `${chunk({ role: "assistant", content: reply }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
+      `${chunk({ role: "assistant", content: words }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
       { headers: { "Content-Type": "text/event-stream" } },
     );
   }
@@ -115,9 +117,6 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   }
   if (historyFails) return json({ message: "down" }, 500);
   if (!title) return json([]);
-  if (answeredMeanwhile && url.searchParams.get("limit") === "1") {
-    return json([{ role: "assistant" }]);
-  }
   const all = [...stored, ...unanswered.map((content) => ({ role: "user", content })), ...inserted];
   const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
@@ -127,18 +126,18 @@ afterAll(() => {
 });
 
 const { app } = await import("../app");
-const converse = () =>
+const converse = (message = "new question") =>
   app.handle(
     new Request("http://api.test/chats/converse", {
       method: "POST",
       headers: { Authorization: "Bearer token", "Content-Type": "application/json" },
-      body: JSON.stringify({ conversationId, message: "new question" }),
+      body: JSON.stringify({ conversationId, message }),
     }),
   );
 
 beforeEach(() => {
   unanswered = [];
-  answeredMeanwhile = false;
+  modelWait = undefined;
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
@@ -279,13 +278,25 @@ test("a new question after an unanswered one is saved and sent with it", async (
   expect(sentToModel.slice(-2).map((m) => m.content)).toEqual(["earlier question", "new question"]);
 });
 
-test("asking again while the first answer is still coming saves one answer", async () => {
-  answeredMeanwhile = true;
-  await (await converse()).text();
-  expect(inserted.map((m) => m.role)).toEqual(["user"]);
+test("an answer that comes late, after the user asked again or wrote on, is not saved", async () => {
+  for (const next of ["new question", "another question"]) {
+    inserted = [];
+    let modelGoesOn = () => {};
+    modelWait = new Promise((resolve) => {
+      modelGoesOn = resolve;
+    });
+    reply = "Late.";
+    const first = (await converse()).text();
 
-  inserted = [];
-  unanswered = ["new question"];
-  await (await converse()).text();
-  expect(inserted).toEqual([]);
+    modelWait = undefined;
+    reply = "In time.";
+    await (await converse(next)).text();
+    modelGoesOn();
+    await first;
+
+    expect(inserted.map((m) => m.content)).toEqual([
+      ...new Set(["new question", next]),
+      "In time.",
+    ]);
+  }
 });
