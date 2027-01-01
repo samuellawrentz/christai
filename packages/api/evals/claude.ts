@@ -63,7 +63,14 @@ export async function claudeAsOpenRouter(model: string, request: Request): Promi
     calls: { name: string; arguments: object }[];
   }>(
     model,
-    `${system!.content}\n\n---\nTools you can call: ${JSON.stringify(tools)}`,
+    `${system!.content}
+
+---
+${
+  tools.length
+    ? `These tools work now. To call one, add it to "calls": you get its result and then write on. ${JSON.stringify(tools)}`
+    : "You cannot call tools in this step. Write the answer."
+}`,
     `The chat so far as JSON. Write the next assistant message.\n${JSON.stringify(messages)}`,
     ANSWER,
   );
