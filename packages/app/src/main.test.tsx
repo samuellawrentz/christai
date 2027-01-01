@@ -410,6 +410,12 @@ test("a choice that was not saved goes back, and does not touch the next one", a
   expect(isOn("Warm") || isOn("Formal")).toBe(false);
 });
 
+test("a choice made on another device stays", async () => {
+  user.preferences = { age_group: "senior" };
+  tap("Warm");
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" }));
+});
+
 test("the switch in the menu and the preferences page agree on light and dark", async () => {
   const isDark = () => document.documentElement.classList.contains("dark");
   tap("Light");

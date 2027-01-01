@@ -1,6 +1,7 @@
 import { PREFERENCE_OPTIONS, type PreferenceKey } from "@christianai/shared";
 import { Button } from "@christianai/ui";
 import { usePreferences } from "../hooks/use-preferences";
+import { useTheme } from "../hooks/use-theme";
 
 const QUESTIONS: [PreferenceKey, string, string?][] = [
   [
@@ -15,6 +16,7 @@ const QUESTIONS: [PreferenceKey, string, string?][] = [
 
 export function ProfilePage() {
   const { user, preferences, savePreference } = usePreferences();
+  const { theme } = useTheme(preferences);
 
   const choose = (key: PreferenceKey, value: string) => {
     // A second tap takes the choice back. The colours always need one.
@@ -32,7 +34,7 @@ export function ProfilePage() {
       </div>
 
       {QUESTIONS.map(([key, question, hint]) => {
-        const chosen = preferences[key] ?? (key === "theme" ? "system" : undefined);
+        const chosen = preferences[key] ?? (key === "theme" ? theme : undefined);
         return (
           <fieldset key={key} disabled={!user}>
             <legend className="font-display text-xl font-bold">{question}</legend>

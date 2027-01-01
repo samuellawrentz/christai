@@ -1,4 +1,4 @@
-import type { User, UserPreferences } from "@christianai/shared/types/api/models";
+import type { UserPreferences } from "@christianai/shared/types/api/models";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { usersApi } from "../lib/api";
@@ -17,13 +17,13 @@ export const usePreferences = () => {
 
   const { mutate } = useMutation({
     mutationKey: SAVING,
-    // One after the other: the API replaces all preferences, so each request builds on the last.
+    // The API replaces all preferences. So one request at a time, each built on what is saved now,
+    // also from another device.
     scope: { id: "preferences" },
-    mutationFn: (change: UserPreferences) =>
-      usersApi.updatePreferences({
-        ...queryClient.getQueryData<User>(USER_QUERY_KEY)?.preferences,
-        ...change,
-      }),
+    mutationFn: async (change: UserPreferences) => {
+      const { preferences } = await usersApi.getMe();
+      return usersApi.updatePreferences({ ...preferences, ...change });
+    },
     onSuccess: (saved) => queryClient.setQueryData(USER_QUERY_KEY, saved),
     onError: () => toast.error("Your choice was not saved. Try again."),
   });
