@@ -31,6 +31,7 @@ const tables: Tables = {
 };
 let asked: URL[] = [];
 let fails = false;
+let hangs = false;
 const logged: unknown[] = [];
 const spies = (["log", "error"] as const).map((level) =>
   spyOn(console, level).mockImplementation((...args) => void logged.push(...args)),
@@ -47,6 +48,11 @@ const supabase = createClient("http://supabase.test", "anon", {
   global: {
     fetch: (async (input: string, init?: RequestInit) => {
       asked.push(new URL(input));
+      if (hangs) {
+        await new Promise((_, stop) => {
+          init!.signal!.onabort = () => stop(init!.signal!.reason);
+        });
+      }
       if (fails) return Response.json({ message: "down" }, { status: 500 });
       return answerFromTables(tables, new URL(input), init);
     }) as typeof fetch,
@@ -66,24 +72,37 @@ test("the titles are the user's own earlier chats, newest first", async () => {
 });
 
 test("a search finds only what this user wrote, in chats that are not deleted", async () => {
-  const job = { date: "2027-01-02", chat: "A hard week at work", userWrote: "My boss shouts." };
-  expect(await search("boss work")).toEqual({ found: [job] });
-  const { found, newestMessages } = await search("unicorn");
-  expect(found).toEqual([]);
+  const job = {
+    ...{ date: "2027-01-02", chat: "A hard week at work", writtenTo: "Jesus" },
+    userWrote: "My boss shouts.",
+  };
+  const { found, newestMessages } = await search("boss work");
+  expect(found).toEqual([job]);
   expect(newestMessages).toEqual([job, expect.objectContaining({ date: "2026-12-01" })]);
 });
 
-test("a long message is cut around the word that was found", async () => {
-  const { found } = await search("lisbon");
-  expect(found![0]!.userWrote).toMatch(/^\.\.\.x+ She is in Lisbon\. y+\.\.\.$/);
+test("the message with the most words comes first, cut around the longest word", async () => {
+  const { found } = await search("is in lisbon boss");
+  expect(found!.map(({ userWrote }) => userWrote)).toEqual([
+    expect.stringMatching(/^\.\.\.x+ She is in Lisbon\. y+\.\.\.$/),
+    "My boss shouts.",
+  ]);
 });
 
 test("words from the model cannot change the filter", async () => {
   await search("boss*,user_id.eq.ben),or=(role a% sister");
-  const filter = asked[0]!.searchParams;
+  const filter = asked.find(({ search }) => search.includes("&or="))!.searchParams;
   expect(filter.get("user_id")).toBe("eq.anna");
   const words = ["boss", "user", "id", "eq", "ben"];
   expect(filter.getAll("or")).toEqual([`(${words.map((w) => `content.ilike.*${w}*`).join()})`]);
+});
+
+test("a database that hangs holds an answer back for a second at most", async () => {
+  hangs = true;
+  const start = Date.now();
+  expect(await past.titles()).toBe("");
+  expect(Date.now() - start).toBeLessThan(1500);
+  hangs = false;
 });
 
 test("without the earlier chats the answer still comes, and no words reach the log", async () => {

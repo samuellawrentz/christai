@@ -5,17 +5,22 @@ import type { ChatTool } from "../libs/model";
 
 const MAX_TITLES = 10;
 const MAX_FOUND = 8;
+const MAX_READ = 20;
 const MAX_WORDS = 5;
 const MAX_LENGTH = 300;
 const TITLES_MS = 1000;
 const SEARCH_MS = 5000;
 
+/** `figures` is empty when the person is no longer offered. */
+type Chat = { title: string | null; figures: { display_name: string } | null };
+
 const day = (time: string) => time.slice(0, 10);
-/** The part of a message around the first word that was found. */
+const has = (text: string, word: string) => text.toLowerCase().includes(word.toLowerCase());
+
+/** The part of a message around the longest word that was found: short ones are in many others. */
 const cut = (text: string, words: string[]) => {
-  const places = words.map((word) => text.toLowerCase().indexOf(word.toLowerCase()));
-  const first = Math.min(...places.filter((place) => place >= 0));
-  const start = Number.isFinite(first) ? Math.max(0, first - 100) : 0;
+  const word = words.toSorted((a, b) => b.length - a.length).find((word) => has(text, word)) ?? "";
+  const start = Math.max(0, text.toLowerCase().indexOf(word.toLowerCase()) - 100);
   const part = text.slice(start, start + MAX_LENGTH).toWellFormed();
   return `${start ? "..." : ""}${part}${start + MAX_LENGTH < text.length ? "..." : ""}`;
 };
@@ -47,8 +52,7 @@ export function pastChats(supabase: SupabaseClient, userId: string, openChatId: 
     if (!data?.length) return "";
 
     const list = data.map(({ title, created_at, last_message_at, figures }) => {
-      // Empty when the person is no longer offered.
-      const figure = figures as unknown as { display_name: string } | null;
+      const figure = figures as unknown as Chat["figures"];
       const who = figure ? `, with ${figure.display_name}` : "";
       return `- ${day(last_message_at ?? created_at)}${who}: ${title ?? "no title"}`;
     });
@@ -61,16 +65,16 @@ Today is ${day(new Date().toISOString())}. The last chats of this user:
 ${list.join("\n")}
 
 - These are titles only. To know what the user wrote, call **searchPastChats**
-- Call it before you answer when the user asks about something from before, or speaks of a person, a thing or an event as if you know it ("it", "her", "my wife", "I got it")
-- You have one memory for all these chats, but the user may have written it to someone else. Say "you wrote", not "you told me"
-- Say that you remember something only if it is in this chat or the tool found it. If not, say so and ask. Do not guess what happened
+- Call it before you answer when the user asks about something from before, or speaks of a person, a thing or an event as if you know it ("it", "her", "my wife", "I got it"). Never say that you cannot look back
+- The user wrote each of these chats to the person who stands there. If that is not you, say "you wrote", never "you told me" or "our talk"
+- Say that you remember something only if it is in this chat or the tool found it. If not, say so and ask. Add no day, name, habit or feeling that the user did not write
 - Use only what helps now, without a list and without a judgement. Bring up a painful or private matter only if the user does`;
   };
 
-  const newest = async (words: string[]) => {
+  const read = async (words: string[]) => {
     let query = supabase
       .from("messages")
-      .select("content, timestamp, conversations!inner (title)")
+      .select("content, timestamp, conversations!inner (title, figures (display_name))")
       .eq("user_id", userId)
       .eq("role", "user")
       .neq("conversation_id", openChatId)
@@ -78,15 +82,24 @@ ${list.join("\n")}
     if (words.length) query = query.or(words.map((word) => `content.ilike.*${word}*`).join());
     const { data, error } = await query
       .order("timestamp", { ascending: false })
-      .limit(MAX_FOUND)
+      .limit(words.length ? MAX_READ : MAX_FOUND)
       .abortSignal(AbortSignal.timeout(SEARCH_MS));
     // The message of the error can hold the words.
     if (error) throw new Error(`Earlier chats not searched: ${error.code}`);
-    return data.map(({ content, timestamp, conversations }) => ({
-      date: day(timestamp),
-      chat: (conversations as unknown as { title: string | null }).title,
-      userWrote: cut(content, words),
-    }));
+    const hits = (text: string) => words.filter((word) => has(text, word)).length;
+    return data
+      .sort((a, b) => hits(b.content) - hits(a.content))
+      .slice(0, MAX_FOUND)
+      .map(({ content, timestamp, conversations }) => {
+        const chat = conversations as unknown as Chat;
+        const writtenTo = chat.figures?.display_name;
+        return {
+          date: day(timestamp),
+          chat: chat.title,
+          writtenTo,
+          userWrote: cut(content, words),
+        };
+      });
   };
 
   const searchPastChats: ChatTool = {
@@ -108,9 +121,12 @@ ${list.join("\n")}
       // The words come from what the person wrote, so they are not logged.
       log.tools.info("searchPastChats called");
       const words = searchWords(input.words);
-      const found = words.length ? await newest(words) : [];
-      // Words that miss are common ("her"), and the newest messages often hold the answer.
-      return found.length ? { found } : { found, newestMessages: await newest([]) };
+      // The user may have used other words, and the newest messages often hold the answer.
+      const [found, newestMessages] = await Promise.all([
+        words.length ? read(words) : [],
+        read([]),
+      ]);
+      return { found, newestMessages };
     },
   };
 
