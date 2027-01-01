@@ -1,7 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { log } from "../libs/logger";
-import type { BibleVerseResponse, BollsSearchResponse } from "./types";
+import type { BibleVerseResponse, BollsSearchResponse, RandomVerseResponse } from "./types";
 
 const BIBLE_API_TIMEOUT = 5000;
 
@@ -150,15 +150,17 @@ export const createBibleTools = (userTranslation?: string) => {
             return { error: true, message: "Could not get random verse" };
           }
 
-          const data = (await res.json()) as BibleVerseResponse;
+          const data = (await res.json()) as RandomVerseResponse;
+          const { book, chapter, verse, text } = data.random_verse;
+          const reference = `${book} ${chapter}:${verse}`;
           log.tools.info("getRandomVerse success", {
-            reference: data.reference,
+            reference,
             durationMs: Date.now() - startTime,
           });
           return {
-            reference: data.reference,
-            text: data.text,
-            translation: data.translation_name || defaultTranslation.toUpperCase(),
+            reference,
+            text,
+            translation: data.translation.name,
           };
         } catch (error) {
           log.tools.error("getRandomVerse failed", { error: String(error) });

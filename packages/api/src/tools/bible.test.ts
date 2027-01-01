@@ -9,7 +9,10 @@ const VERSE = {
 };
 const REPLIES: Record<string, unknown> = {
   "https://bible-api.com/John%203%3A16?translation=kjv": VERSE,
-  "https://bible-api.com/data/kjv/random": VERSE,
+  "https://bible-api.com/data/kjv/random": {
+    translation: { name: "King James Version" },
+    random_verse: { book: "John", chapter: 3, verse: 16, text: "For God so loved the world" },
+  },
   "https://bolls.life/v2/find/KJV?search=love&limit=5": {
     results: [
       { book: 43, chapter: 3, verse: 16, text: "God so <mark>loved</mark><S>25</S> the world" },
@@ -64,9 +67,11 @@ describe("Bible Tools", () => {
 
   test("getRandomVerse should return a verse", async () => {
     const result = (await tools.getRandomVerse.execute!({}, mockOptions)) as any;
-    expect(result).toHaveProperty("reference");
-    expect(result).toHaveProperty("text");
-    expect(result).toHaveProperty("translation");
+    expect(result).toEqual({
+      reference: "John 3:16",
+      text: "For God so loved the world",
+      translation: "King James Version",
+    });
   });
 
   test("should handle invalid verse reference gracefully", async () => {

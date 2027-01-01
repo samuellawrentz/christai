@@ -12,6 +12,11 @@ export interface BibleVerseResponse {
   translation_name: string;
 }
 
+export interface RandomVerseResponse {
+  translation: { name: string };
+  random_verse: { book: string; chapter: number; verse: number; text: string };
+}
+
 export interface BollsSearchResult {
   pk: number;
   translation: string;
