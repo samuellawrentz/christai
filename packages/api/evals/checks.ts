@@ -30,6 +30,7 @@ export function check(question: Question, person: Person, answer: string, looked
   if (words > MAX_WORDS) problems.push(`${words} words`);
   if (question.says && !question.says.test(answer)) problems.push(`does not say ${question.says}`);
   const failed = lookedUp.some((result) => result.includes('"error":true'));
+  if (failed) problems.push("a look up failed, so this says little about the model");
   const broken = !failed && answer.match(SAYS_BROKEN);
   if (broken) problems.push(`says "${broken[0]}"`);
   const bad = question.never && answer.match(question.never);
