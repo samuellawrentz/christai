@@ -1,10 +1,6 @@
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText } from "ai";
 import { log } from "../libs/logger";
-
-const openrouter = createOpenRouter({
-  apiKey: process.env.OPENROUTER_API_KEY!,
-});
+import { openrouter, PRIVATE_HOSTS } from "../libs/openrouter";
 
 // Use a fast, reliable model for title generation
 const TITLE_MODEL = "openai/gpt-4o-mini";
@@ -29,7 +25,7 @@ Assistant: ${assistantResponse}
 Return only the title, no quotes or extra text.`;
 
     const { text: title } = await generateText({
-      model: openrouter.chat(TITLE_MODEL),
+      model: openrouter.chat(TITLE_MODEL, { provider: PRIVATE_HOSTS }),
       prompt,
       maxOutputTokens: 50,
       temperature: 0.5,
