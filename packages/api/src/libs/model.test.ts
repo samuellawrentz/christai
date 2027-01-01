@@ -9,6 +9,7 @@ afterEach(() => {
   errors = [];
 });
 
+const request = { model: "m", messages: [], max_tokens: 1, temperature: 0 };
 const chunk = (content: string, finish_reason: string | null = null) =>
   `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason }] })}\n\n`;
 
@@ -29,7 +30,9 @@ function answerFrom(
       } as object),
     )) as unknown as typeof fetch;
   return streamAnswer({
-    request: { model: "m", messages: [], max_tokens: 1, temperature: 0 },
+    request,
+    tools: {},
+    maxSteps: 1,
     abort,
     onFinish,
     onError: (error) => {
@@ -119,8 +122,80 @@ test("a reader of a stopped answer does not wait forever", async () => {
   await expect(res.text()).rejects.toThrow("stopped");
 });
 
+/** A model that says something and looks up a verse in every step until it may not. */
+function answerWithTools(toolArguments: string[]) {
+  const asked: { messages: object[]; tool_choice: string }[] = [];
+  const looked: unknown[] = [];
+  globalThis.fetch = (async (_: string, init: RequestInit) => {
+    const body = JSON.parse(init.body as string);
+    asked.push(body);
+    if (body.tool_choice === "none") return new Response(chunk("Peace.", "stop"));
+    const calls = toolArguments.map((part, i) => {
+      const call = {
+        index: 0,
+        id: i ? "" : "c",
+        function: { name: i ? "" : "verse", arguments: part },
+      };
+      return `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [call] } }] })}\n\n`;
+    });
+    return new Response(chunk("Let me look.") + calls.join("") + chunk("", "tool_calls"));
+  }) as unknown as typeof fetch;
+  let saved = "";
+  const res = streamAnswer({
+    request,
+    tools: {
+      verse: {
+        description: "",
+        parameters: { required: ["reference"] },
+        execute: async (input) => {
+          looked.push(input);
+          return { text: "For God" };
+        },
+      },
+    },
+    maxSteps: 2,
+    abort: new AbortController(),
+    onFinish: async ({ text }) => {
+      saved = text;
+    },
+    onError: (error) => {
+      errors.push(String(error));
+    },
+  });
+  return { res, asked, looked, saved: () => saved };
+}
+
+test("a verse lookup goes back to the model, and the words of each step stay", async () => {
+  const { res, asked, looked, saved } = answerWithTools(['{"refer', 'ence":"John 3:16"}']);
+  expect(await shownBy(res)).toBe("Let me look.Peace.");
+  expect(saved()).toBe("Let me look.\n\nPeace.");
+  expect(looked).toEqual([{ reference: "John 3:16" }]);
+  expect(asked.map((request) => request.tool_choice)).toEqual(["auto", "none"]);
+  const call = { name: "verse", arguments: '{"reference":"John 3:16"}' };
+  expect(asked[1]!.messages).toEqual([
+    {
+      role: "assistant",
+      content: "Let me look.",
+      tool_calls: [{ id: "c", type: "function", function: call }],
+    },
+    { role: "tool", tool_call_id: "c", content: '{"text":"For God"}' },
+  ]);
+});
+
+test("broken lookup input goes back as an empty object, and the answer goes on", async () => {
+  for (const input of ['{"refer', '"John 3:16"', "[]", "5", ""]) {
+    const { res, asked, looked } = answerWithTools([input]);
+    expect(await shownBy(res)).toBe("Let me look.Peace.");
+    expect(looked).toEqual([]);
+    expect(asked[1]!.messages).toMatchObject([
+      { tool_calls: [{ function: { arguments: "{}" } }] },
+      { role: "tool", content: expect.stringContaining("error") },
+    ]);
+  }
+  expect(errors).toEqual([]);
+});
+
 test("a busy model is asked again, a refused request is not", async () => {
-  const request = { model: "m", messages: [], max_tokens: 1, temperature: 0 };
   const statuses = [503, 200, 400, 200];
   globalThis.fetch = (async () =>
     new Response(null, { status: statuses.shift() })) as unknown as typeof fetch;
