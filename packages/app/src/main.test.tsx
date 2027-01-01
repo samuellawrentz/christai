@@ -22,6 +22,8 @@ const sent: string[] = [];
 const firstChats: string[] = [];
 let firstChatStatus = 200;
 let refusal = "";
+/** What the app told our API about messages without an answer. */
+let told: string[] = [];
 let cookies: string | undefined;
 let saved: object[] = [];
 let messagesFail = false;
@@ -59,7 +61,7 @@ async function answer(path: string, init?: RequestInit) {
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
-  if (path === "/public/chat" && refusal === "blocked") throw new TypeError("Load failed");
+  if (/chat$|converse$/.test(path) && refusal === "blocked") throw new TypeError("Load failed");
   if (path === "/public/chat" && refusal) return new Response(refusal, { status: 429 });
   if (path === "/chats/converse" || path === "/public/chat") {
     sent.push(init?.body as string);
@@ -104,6 +106,10 @@ const signIn = () =>
   );
 signIn();
 document.body.innerHTML = '<div id="root"></div>';
+navigator.sendBeacon = (url, text) => {
+  expect(url).toBe("https://api.test/no-answer");
+  return told.push(text as string) > 0;
+};
 let music = "never started";
 let musicFails = true;
 const part = { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect: () => part };
@@ -156,7 +162,11 @@ test("an answer goes on while another chat is open", async () => {
   await screen.findByText("I am with");
   expect(screen.queryAllByRole("alert").length).toBe(0);
 
-  modelSends(words(" you."), { type: "text-end", id: "t" }, { type: "finish" });
+  modelSends(
+    words(" you."),
+    { type: "text-end", id: "t" },
+    { type: "finish", finishReason: "stop" },
+  );
   connectionEnds();
   await screen.findByText("I am with you.");
   expect(sent).toHaveLength(1);
@@ -186,6 +196,11 @@ const save = (...rows: string[]) => {
     return { id: row, role, content };
   });
 };
+/** A report comes half a second after the message: first let those of earlier tests come. */
+const onlyNewReports = async () => {
+  await Bun.sleep(510);
+  told = [];
+};
 const askAgain = () => fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
 
 test("Ask again shows a saved answer that did not arrive, and does not ask twice", async () => {
@@ -212,6 +227,8 @@ test("it also finds the saved answer after the same question failed to send befo
   await screen.findByText(/No answer came back/);
   await write("Where?");
   await cutOff("Near");
+  // One is from the test before.
+  await waitFor(() => expect(told).toEqual(["member 200", "member 200", "member 200"]));
 
   messagesFail = false;
   save("user: Why?", "assistant: I love you.", "user: Where?", "assistant: Near you.");
@@ -229,7 +246,10 @@ test("Ask again sends the question again when no answer was saved", async () => 
 
   askAgain();
   await waitFor(() => expect(sent).toHaveLength(6));
-  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Now."), { type: "finish" });
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Now."), {
+    type: "finish",
+    finishReason: "stop",
+  });
   connectionEnds();
   await screen.findByText("Now.");
   await waitFor(() => expect(screen.queryAllByRole("alert").length).toBe(0));
@@ -247,11 +267,30 @@ test("Ask again does nothing when the user wrote something new in the meantime",
   await write("How?");
   go();
   await messagesWait;
-  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("So."), { type: "finish" });
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("So."), {
+    type: "finish",
+    finishReason: "stop",
+  });
   connectionEnds();
   await screen.findByText("So.");
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
   expect(sent).toHaveLength(8);
+});
+
+test("the app tells the API when an answer ends early or the browser blocks the message", async () => {
+  await onlyNewReports();
+  save("user: How?", "assistant: So.");
+  await write("Where to?");
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Up"));
+  await screen.findByText("Up");
+  connectionEnds();
+  await waitFor(() => expect(told).toEqual(["member 200"]));
+
+  refusal = "blocked";
+  fireEvent.change(screen.getByLabelText(/^Write to Jesus/), { target: { value: "Still?" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(told).toEqual(["member 200", "member 0"]));
+  refusal = "";
 });
 
 test("the music plays until the user turns it off, and the app remembers that", async () => {
@@ -532,6 +571,7 @@ test("a visitor with no free answers left is not checked again", async () => {
 });
 
 test("a message that gets no answer goes back to the field, and waits there after sign-in", async () => {
+  await onlyNewReports();
   await openAsVisitor();
   await write("Are you there?");
   connectionBreaks();
@@ -545,6 +585,7 @@ test("a message that gets no answer goes back to the field, and waits there afte
   refusal = "day";
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await screen.findByText(/Today’s free messages are used up/);
+  await waitFor(() => expect(told).toEqual(["visitor 200", "visitor 0"]));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Are you here?" } });
 
   signIn();
