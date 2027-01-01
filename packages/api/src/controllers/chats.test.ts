@@ -21,9 +21,11 @@ const stored = Array.from({ length: 12 }, (_, i) => ({
 
 let insertFails = false;
 let inserted: { role: string; content: string }[] = [];
+let modelRequest: Record<string, unknown> = {};
 let sentToModel: { role: string; content: string }[] = [];
 let alwaysCallsTools = false;
 let reply = "Peace.";
+let opening = "";
 let modelStopped = false;
 let historyFails = false;
 
@@ -33,6 +35,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   const url = new URL(input instanceof Request ? input.url : input);
   if (url.hostname === "openrouter.ai") {
     const request = JSON.parse(init?.body as string);
+    modelRequest = request;
     sentToModel = request.messages;
     await Bun.sleep(MODEL_MS);
     if (insertFails) {
@@ -49,7 +52,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       const call = { index: 0, id: "c", type: "function" };
       const fn = { name: "getBibleVerse", arguments: '{"reference":"John 3:16"}' };
       return new Response(
-        `${chunk({ tool_calls: [{ ...call, function: fn }] }, "tool_calls")}data: [DONE]\n\n`,
+        `${chunk({ role: "assistant", content: opening }, null)}${chunk({ tool_calls: [{ ...call, function: fn }] }, "tool_calls")}data: [DONE]\n\n`,
         { headers: { "Content-Type": "text/event-stream" } },
       );
     }
@@ -99,6 +102,7 @@ beforeEach(() => {
   historyFails = false;
   modelStopped = false;
   reply = "Peace.";
+  opening = "";
   inserted = [];
   sentToModel = [];
 });
@@ -130,6 +134,21 @@ test("a message that cannot be saved gets an error, not a reply", async () => {
 test("the user gets words even when the model asks for a verse every time", async () => {
   alwaysCallsTools = true;
   expect(await (await converse()).text()).toContain("Peace.");
+});
+
+test("words written before a verse lookup are saved with the rest", async () => {
+  alwaysCallsTools = true;
+  opening = "I hear you.";
+  await (await converse()).text();
+  expect(inserted.at(-1)?.content).toBe("I hear you.\n\nI hear you.\n\nPeace.");
+});
+
+test("the chat only goes to hosts that do not keep or train on it", async () => {
+  await (await converse()).text();
+  expect(modelRequest).toMatchObject({
+    provider: { data_collection: "deny", zdr: true },
+    reasoning: { enabled: false },
+  });
 });
 
 test("an empty reply is not saved", async () => {
