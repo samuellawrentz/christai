@@ -74,10 +74,8 @@ function buildUserPreferencesPrompt(preferences: UserPreferences = {}): string {
   parts.push(toneInstructions[tone]);
 
   // Bible translation preference
-  if (preferences.bible_translation) {
-    parts.push(
-      `When referencing Scripture, prefer the ${preferences.bible_translation} translation when appropriate.`,
-    );
+  if (preferences.bible_translation === "KJV") {
+    parts.push("When referencing Scripture, prefer the KJV translation when appropriate.");
   }
 
   return parts.join("\n");

@@ -32,7 +32,7 @@ describe("Bible Tools", () => {
     globalThis.fetch = realFetch;
   });
 
-  const tools = createBibleTools("kjv");
+  const tools = createBibleTools();
 
   // Mock execution options for testing
   const mockOptions = {

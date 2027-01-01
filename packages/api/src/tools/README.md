@@ -14,8 +14,7 @@ Three tools for biblical content:
 ```typescript
 import { createBibleTools } from './tools';
 
-// Create tools with preferred translation
-const tools = createBibleTools('kjv'); // or 'web', 'asv'
+const tools = createBibleTools(); // verses are King James Version
 
 // Use with AI SDK streamText/generateText
 import { streamText } from 'ai';
@@ -101,7 +100,6 @@ Get a random Bible verse.
 
 - 5 second timeout on all API calls
 - Graceful error handling
-- Translation fallbacks (NIV/ESV/NLT → WEB)
 - HTML & Strong's number stripping
 - Type-safe with TypeScript
 

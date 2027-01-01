@@ -161,7 +161,7 @@ export function PreferencesDialog({
             <Label htmlFor="bible-translation">Preferred Bible Translation</Label>
             <p className="text-xs text-gray-500 mb-1">When referencing Scripture passages</p>
             <Select
-              value={preferences.bible_translation || ""}
+              value={preferences.bible_translation === "KJV" ? "KJV" : ""}
               onValueChange={(value) =>
                 updatePreference("bible_translation", value as UserPreferences["bible_translation"])
               }

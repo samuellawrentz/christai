@@ -62,8 +62,7 @@ export const chats = (app: AppType) => {
       const history = historyResult.data.reverse();
       const userPreferences = userData?.preferences || {};
 
-      // Create Bible tools with user's preferred translation
-      const bibleTools = createBibleTools(userData?.preferences?.bible_translation);
+      const bibleTools = createBibleTools();
 
       // Build complete system prompt
       const systemPrompt = buildSystemPrompt(

@@ -17,22 +17,9 @@ async function fetchWithTimeout(url: string, timeout = BIBLE_API_TIMEOUT): Promi
   }
 }
 
-// Map user-friendly names to API codes
-function normalizeTranslation(translation?: string): string {
-  const map: Record<string, string> = {
-    NIV: "web", // NIV not available, fallback to WEB
-    ESV: "web", // ESV not available, fallback to WEB
-    KJV: "kjv",
-    NLT: "web", // NLT not available, fallback to WEB
-    MSG: "web", // MSG not available, fallback to WEB
-  };
-  if (!translation) return "kjv";
-  return map[translation.toUpperCase()] || translation.toLowerCase();
-}
+const TRANSLATION = "kjv";
 
-export const createBibleTools = (userTranslation?: string) => {
-  const defaultTranslation = normalizeTranslation(userTranslation) || "kjv";
-
+export const createBibleTools = () => {
   return {
     getBibleVerse: tool({
       description:
@@ -46,11 +33,11 @@ export const createBibleTools = (userTranslation?: string) => {
         const startTime = Date.now();
         log.tools.info("getBibleVerse called", {
           reference: input.reference,
-          translation: defaultTranslation,
+          translation: TRANSLATION,
         });
 
         try {
-          const url = `https://bible-api.com/${encodeURIComponent(input.reference)}?translation=${defaultTranslation}`;
+          const url = `https://bible-api.com/${encodeURIComponent(input.reference)}?translation=${TRANSLATION}`;
           const res = await fetchWithTimeout(url);
 
           if (!res.ok) {
@@ -69,7 +56,7 @@ export const createBibleTools = (userTranslation?: string) => {
           return {
             reference: data.reference,
             text: data.text,
-            translation: data.translation_name || defaultTranslation.toUpperCase(),
+            translation: data.translation_name || TRANSLATION.toUpperCase(),
           };
         } catch (error) {
           log.tools.error("getBibleVerse failed", {
@@ -93,12 +80,12 @@ export const createBibleTools = (userTranslation?: string) => {
         const startTime = Date.now();
         log.tools.info("searchBible called", {
           query: input.query,
-          translation: defaultTranslation,
+          translation: TRANSLATION,
         });
 
         try {
           // bolls.life uses uppercase translation codes
-          const translation = defaultTranslation.toUpperCase();
+          const translation = TRANSLATION.toUpperCase();
           const url = `https://bolls.life/v2/find/${translation}?search=${encodeURIComponent(input.query)}&limit=5`;
           const res = await fetchWithTimeout(url);
 
@@ -139,10 +126,10 @@ export const createBibleTools = (userTranslation?: string) => {
       inputSchema: z.object({}),
       execute: async () => {
         const startTime = Date.now();
-        log.tools.info("getRandomVerse called", { translation: defaultTranslation });
+        log.tools.info("getRandomVerse called", { translation: TRANSLATION });
 
         try {
-          const url = `https://bible-api.com/data/${defaultTranslation}/random`;
+          const url = `https://bible-api.com/data/${TRANSLATION}/random`;
           const res = await fetchWithTimeout(url);
 
           if (!res.ok) {
