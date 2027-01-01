@@ -6,12 +6,13 @@ async function requireOwner(
   userId: string,
   conversationId: string | undefined,
 ) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("conversations")
     .select("id")
     .eq("id", conversationId)
     .eq("user_id", userId)
     .maybeSingle();
+  if (error) throw new Error(`Failed to fetch conversation: ${error.message}`);
   if (!data) throw new Error("Conversation not found");
 }
 
