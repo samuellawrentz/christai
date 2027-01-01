@@ -42,14 +42,11 @@ const ConversationPage = lazyAt(/^\/chats\/(?!new\/)./, () =>
 const ChatsListPage = lazyAt(/^\/chats\/?$/, () =>
   import("./pages/chats/index").then((m) => ({ default: m.ChatsListPage })),
 );
-const NewConversationPage = lazyAt(/^\/chats\/new\//, () =>
+const NewConversationPage = lazyAt(/^\/(home|chats\/new\/)/, () =>
   import("./pages/chats/new").then((m) => ({ default: m.NewConversationPage })),
 );
 const FiguresPage = lazyAt(/^\/figures/, () =>
   import("./pages/figures").then((m) => ({ default: m.FiguresPage })),
-);
-const HomePage = lazyAt(/^\/home/, () =>
-  import("./pages/home").then((m) => ({ default: m.HomePage })),
 );
 const ProfilePage = lazyAt(/^\/profile/, () =>
   import("./pages/profile").then((m) => ({ default: m.ProfilePage })),
@@ -117,7 +114,7 @@ function App() {
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
                   <Route element={<PreferencesWrapper />}>
-                    <Route path="/home" element={<HomePage />} />
+                    <Route path="/home" element={<NewConversationPage />} />
                     <Route path="/chats" element={<ChatsListPage />} />
                     <Route path="/chats/new/:slug" element={<NewConversationPage />} />
                     <Route path="/chats/:conversationId" element={<ConversationPage />} />
