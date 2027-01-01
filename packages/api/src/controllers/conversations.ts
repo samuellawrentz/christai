@@ -1,4 +1,19 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppType } from "../app";
+
+async function requireOwner(
+  supabase: SupabaseClient,
+  userId: string,
+  conversationId: string | undefined,
+) {
+  const { data } = await supabase
+    .from("conversations")
+    .select("id")
+    .eq("id", conversationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!data) throw new Error("Conversation not found");
+}
 
 export const conversations = (app: AppType) => {
   return app
@@ -15,8 +30,7 @@ export const conversations = (app: AppType) => {
 
       return data;
     })
-    .get("/conversations", async ({ supabase }) => {
-      // RLS automatically filters by auth.uid()
+    .get("/conversations", async ({ supabase, userId }) => {
       const { data, error } = await supabase
         .from("conversations")
         .select(`
@@ -27,6 +41,7 @@ export const conversations = (app: AppType) => {
             avatar_url
           )
         `)
+        .eq("user_id", userId)
         .eq("is_deleted", false)
         .order("last_message_at", { ascending: false });
 
@@ -52,7 +67,7 @@ export const conversations = (app: AppType) => {
 
       return conversation;
     })
-    .get("/conversations/:id", async ({ supabase, params }) => {
+    .get("/conversations/:id", async ({ supabase, userId, params }) => {
       const { data, error } = await supabase
         .from("conversations")
         .select(`
@@ -64,6 +79,7 @@ export const conversations = (app: AppType) => {
            )
          `)
         .eq("id", params.id)
+        .eq("user_id", userId)
         .eq("is_deleted", false)
         .single();
 
@@ -72,13 +88,15 @@ export const conversations = (app: AppType) => {
 
       return data;
     })
-    .get("/conversations/:id/messages", async ({ supabase, params }) => {
-      // RLS automatically filters messages by user's conversations
-      const { data, error } = await supabase
-        .from("messages")
-        .select("*")
-        .eq("conversation_id", params.id)
-        .order("timestamp", { ascending: true });
+    .get("/conversations/:id/messages", async ({ supabase, userId, params }) => {
+      const [, { data, error }] = await Promise.all([
+        requireOwner(supabase, userId, params.id),
+        supabase
+          .from("messages")
+          .select("*")
+          .eq("conversation_id", params.id)
+          .order("timestamp", { ascending: true }),
+      ]);
 
       if (error) throw new Error(`Failed to fetch messages: ${error.message}`);
 
@@ -87,6 +105,7 @@ export const conversations = (app: AppType) => {
     .post("/conversations/:id/share", async ({ supabase, userId, params }) => {
       const conversationId = params.id;
       const shareToken = crypto.randomUUID().slice(0, 8);
+      await requireOwner(supabase, userId, conversationId);
 
       // Check if share already exists for this conversation
       const { data: existing } = await supabase
@@ -122,11 +141,12 @@ export const conversations = (app: AppType) => {
         share_url: `https://app.talktojesustoday.com/share/${data.share_token}`,
       };
     })
-    .delete("/conversations/:id", async ({ supabase, params }) => {
+    .delete("/conversations/:id", async ({ supabase, userId, params }) => {
       const { data, error } = await supabase
         .from("conversations")
         .update({ is_deleted: true })
         .eq("id", params.id)
+        .eq("user_id", userId)
         .select()
         .single();
 
@@ -135,7 +155,7 @@ export const conversations = (app: AppType) => {
 
       return data;
     })
-    .patch("/conversations/:id", async ({ supabase, params, body }) => {
+    .patch("/conversations/:id", async ({ supabase, userId, params, body }) => {
       const { title } = body as { title: string };
 
       if (!title || title.trim() === "") {
@@ -146,6 +166,7 @@ export const conversations = (app: AppType) => {
         .from("conversations")
         .update({ title: title.trim() })
         .eq("id", params.id)
+        .eq("user_id", userId)
         .select()
         .single();
 
@@ -154,12 +175,13 @@ export const conversations = (app: AppType) => {
 
       return data;
     })
-    .patch("/conversations/:id/bookmark", async ({ supabase, params }) => {
+    .patch("/conversations/:id/bookmark", async ({ supabase, userId, params }) => {
       // First, get current bookmark status
       const { data: current, error: fetchError } = await supabase
         .from("conversations")
         .select("is_bookmarked")
         .eq("id", params.id)
+        .eq("user_id", userId)
         .single();
 
       if (fetchError) throw new Error(`Failed to fetch conversation: ${fetchError.message}`);
@@ -170,6 +192,7 @@ export const conversations = (app: AppType) => {
         .from("conversations")
         .update({ is_bookmarked: !current.is_bookmarked })
         .eq("id", params.id)
+        .eq("user_id", userId)
         .select()
         .single();
 
