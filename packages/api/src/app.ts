@@ -51,53 +51,14 @@ const createApp = () => {
     })
     .get("/health", () => ({ status: "ok" }))
     .get("/public/share/:token", async ({ params }) => {
-      // Fetch share with nested conversation, figure, and messages
-      const { data: share, error: shareError } = await publicSupabase
-        .from("conversation_shares")
-        .select(`
-          share_token,
-          is_active,
-          conversations (
-            id,
-            title,
-            created_at,
-            figures (
-              id,
-              display_name,
-              avatar_url,
-              slug
-            )
-          )
-        `)
-        .eq("share_token", params.token)
-        .eq("is_active", true)
-        .single();
-
-      if (shareError || !share) {
-        throw new Error("Share not found or inactive");
-      }
-
-      // Fetch messages for the conversation
-      // conversation_shares.conversation_id -> conversations (single object relation)
-      const conversation = share.conversations as unknown as { id: string } | null;
-      if (!conversation) {
-        throw new Error("Conversation not found");
-      }
-
-      const { data: messages, error: messagesError } = await publicSupabase
-        .from("messages")
-        .select("id, role, content, timestamp")
-        .eq("conversation_id", conversation.id)
-        .order("timestamp", { ascending: true });
-
-      if (messagesError) {
-        throw new Error(`Failed to fetch messages: ${messagesError.message}`);
-      }
-
-      return {
-        ...share,
-        messages,
-      };
+      // The database function opens only the chat of this link.
+      const { data: share, error } = await publicSupabase.rpc("get_shared_chat", {
+        token: params.token,
+      });
+      if (error) throw new Error(`Failed to fetch share: ${error.message}`);
+      if (!share) throw new Error("Share not found or inactive");
+      // The app reads `data`. The wrapper below adds it only to routes that come after it.
+      return { data: share };
     })
     .use(authPlugin);
 };
