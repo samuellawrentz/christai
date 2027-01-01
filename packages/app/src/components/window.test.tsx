@@ -7,6 +7,7 @@ const pictureOf = (name: string, src?: string) =>
 
 test("a person with a cut-out is found by name or by picture address", () => {
   expect(pictureOf("Jesus Christ")).toBe("/images/jesus-person.webp");
+  expect(pictureOf("The prophet Moses")).toBe("/images/moses-person.webp");
   expect(pictureOf("The prophet", "https://app.test/images/moses.webp")).toBe(
     "/images/moses-person.webp",
   );

@@ -13,9 +13,13 @@ interface WindowProps {
 /** People cut out of their picture. They stand in front of the glass. */
 const IN_FRONT: PersonSlug[] = ["jesus", "moses"];
 
-/** A chat knows only the name and the picture address of its person. */
+/**
+ * A chat knows only the name ("King David") and the picture address of its person. The address is
+ * exact, so it goes first. The names are safe to search for: there are only the people in PEOPLE.
+ */
 const personOf = (name: string, src?: string) =>
-  IN_FRONT.find((slug) => name.startsWith(PEOPLE[slug]) || src?.endsWith(`/${slug}.webp`));
+  IN_FRONT.find((slug) => src?.endsWith(`/${slug}.webp`)) ??
+  IN_FRONT.find((slug) => name.includes(PEOPLE[slug]));
 
 const Glass = ({ lit, className }: { lit?: boolean; className?: string }) => (
   <svg
