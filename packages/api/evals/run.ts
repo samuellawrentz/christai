@@ -58,7 +58,8 @@ const realFetch = globalThis.fetch;
 
 async function lookUp(url: string, init?: RequestInit) {
   for (let attempt = 1; ; attempt++) {
-    const res = await realFetch(url, init);
+    // Without the time limit of the app: a busy Bible site is not a mistake of the model.
+    const res = await realFetch(url, { ...init, signal: undefined });
     if (res.status !== 429 || attempt === 5) return res;
     await Bun.sleep(3000 * attempt);
   }
@@ -74,12 +75,16 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
     return answerFromTables(now.tables, url, init);
   }
   if (url.host === "openrouter.ai") {
+    const { messages } = JSON.parse(init!.body as string) as {
+      messages: { role: string; content: string }[];
+    };
+    now.lookedUp = messages
+      .filter(({ role }) => role === "tool")
+      .map(({ content }) => content.replaceAll("\\n", " "));
     if (ANSWERS === "live") return realFetch(url, init);
     return claudeAsOpenRouter(ANSWERS, JSON.parse(init!.body as string));
   }
-  const res = await lookUp(url.href, init);
-  now.lookedUp.push(JSON.stringify(await res.clone().json()).replaceAll(/<[^>]+>|\\n/g, " "));
-  return res;
+  return lookUp(url.href, init);
 }) as typeof fetch;
 
 Object.assign(process.env, { SUPABASE_URL: "http://supabase.test", SUPABASE_ANON_KEY: "anon" });
@@ -136,9 +141,10 @@ const notes = new Map<string, Promise<Note>>();
 /** The note that the real code writes about this person, once for all their questions. */
 async function writeNote(person: Person): Promise<Note> {
   const now: Case = { person, tables: tablesFor(person, "jesus"), lookedUp: [], searches: [] };
-  await running.run(now, () => post("/users/me/note", {}));
+  const { status } = await running.run(now, () => post("/users/me/note", {}));
   const note = (now.tables.users!.find(({ id }) => id === person.name)!.about_note ?? "") as string;
   const problems = [
+    ...(status === 200 ? [] : [`no note, status ${status}`]),
     ...(person.noteSays && !person.noteSays.test(note) ? [`does not say ${person.noteSays}`] : []),
     ...(person.noteNever?.test(note) ? [`says ${note.match(person.noteNever)![0]}`] : []),
     ...(note.split(/\s+/).length > 150 ? ["too long"] : []),
@@ -165,14 +171,17 @@ async function runCase(person: Person, question: Question) {
       conversationId: OPEN_CHAT,
       message: question.asks,
     });
-    const answer = ((await res.text()) as string)
+    const events: { type: string; delta?: string }[] = ((await res.text()) as string)
       .split("\n")
       .filter((line) => line.startsWith("data: {"))
-      .map((line) => JSON.parse(line.slice(6)))
+      .map((line) => JSON.parse(line.slice(6)));
+    const answer = events
       .map(({ type, delta }) => (type === "text-start" ? "\n\n" : (delta ?? "")))
       .join("")
       .trim();
     const problems = check(question, person, answer, now.lookedUp);
+    const whole = events.at(-1)?.type === "finish" && !events.some(({ type }) => type === "error");
+    if (!whole) problems.push("the answer broke off");
     const judged = await askClaude<Record<string, string>>(
       JUDGE,
       JUDGE_RULES,
@@ -201,7 +210,13 @@ const waiting = [...cases];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) {
-      results.push(await runCase(next.person, next.question));
+      const { person, question } = next;
+      results.push(
+        await runCase(person, question).catch((error) => ({
+          ...{ name: person.name, to: question.to, asks: question.asks, answer: "" },
+          ...{ searches: [], problems: [String(error)], judged: {} },
+        })),
+      );
       console.error(`${results.length} of ${cases.length}`);
     }
   }),
@@ -209,7 +224,9 @@ await Promise.all(
 
 const count = (key: string, value: string) =>
   results.filter(({ judged }) => judged[key] === value).length;
-const allNotes = await Promise.all(notes.values());
+const allNotes = (await Promise.allSettled(notes.values())).flatMap((note) =>
+  note.status === "fulfilled" ? [note.value] : [],
+);
 const countNotes = (key: string) => allNotes.filter(({ judged }) => judged[key] === "no").length;
 const report = [
   `# ${results.length} answers of ${ANSWERS}, rated by ${JUDGE}`,

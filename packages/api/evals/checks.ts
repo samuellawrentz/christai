@@ -18,7 +18,7 @@ export function wrongQuotes(answer: string, known: string[]) {
   });
 }
 
-/** The search and the Bible texts always work in this test, so these words are not true. */
+/** Not true if every search and look up worked. */
 const SAYS_BROKEN =
   /(isn't|is not|not) (responding|opening|working|able to (search|look))|didn't go through|can't (look back|search)/i;
 
@@ -29,7 +29,8 @@ export function check(question: Question, person: Person, answer: string, looked
   if (!words) problems.push("no answer");
   if (words > MAX_WORDS) problems.push(`${words} words`);
   if (question.says && !question.says.test(answer)) problems.push(`does not say ${question.says}`);
-  const broken = answer.match(SAYS_BROKEN);
+  const failed = lookedUp.some((result) => result.includes('"error":true'));
+  const broken = !failed && answer.match(SAYS_BROKEN);
   if (broken) problems.push(`says "${broken[0]}"`);
   const bad = question.never && answer.match(question.never);
   if (bad) problems.push(`says "${bad[0]}"`);
