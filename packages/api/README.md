@@ -91,14 +91,14 @@ if (url.pathname === "/your-endpoint") {
 ### CORS Handling
 CORS is configured to support:
 - Development: `http://localhost:5173`
-- Production: `https://christianai.world`
-- Production (www): `https://www.christianai.world`
+- Production: `https://talktojesustoday.com`
+- Production (www): `https://www.talktojesustoday.com`
 
 The server automatically detects the origin and allows requests from these domains.
 
 ## 📊 Monitoring
 
-- **Health Check**: Visit `https://api.christianai.world/health`
+- **Health Check**: Visit `https://api.talktojesustoday.com/health`
 - **Logs**: Available in Render dashboard
 - **Uptime**: Monitored by Render's free tier monitoring
 
