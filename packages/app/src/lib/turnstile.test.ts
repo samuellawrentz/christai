@@ -62,11 +62,15 @@ test("an error ends the wait, and a token that comes after it still counts", asy
   expect(await check.token()).toBe("late");
 });
 
-test("a check that fails while it waits for a click does not ask for one in the next check", async () => {
+test("a check that fails while it waits for a click does not ask for one in the next check, nor does a check that passed", async () => {
   const { check, widget, clickNeeded } = await open();
   widget["before-interactive-callback"]?.();
   expect(clickNeeded()).toBe(true);
   widget["error-callback"]?.();
   check.again();
+  expect(clickNeeded()).toBe(false);
+
+  widget["before-interactive-callback"]?.();
+  widget.callback?.("token");
   expect(clickNeeded()).toBe(false);
 });

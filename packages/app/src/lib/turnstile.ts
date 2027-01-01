@@ -57,6 +57,7 @@ export function startCheck(box: HTMLElement, onClickNeeded: (needed: boolean) =>
         // Shows a box only when the person must click something.
         appearance: "interaction-only",
         callback: (token: string) => {
+          onClickNeeded(false);
           give(token);
           // After an error Turnstile tries again by itself: this token is then the good one.
           next = Promise.resolve(token);
