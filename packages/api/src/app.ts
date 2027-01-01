@@ -6,6 +6,7 @@ import { Elysia, ElysiaCustomStatusResponse } from "elysia";
 import { chats } from "./controllers/chats";
 import { conversations } from "./controllers/conversations";
 import { figures } from "./controllers/figures";
+import { noAnswer } from "./controllers/no-answer";
 import { publicChat } from "./controllers/public-chat";
 import { root as openRoutes } from "./controllers/root";
 import { users } from "./controllers/users";
@@ -22,6 +23,7 @@ export type AppType = ReturnType<typeof createApp>;
 
 const createApp = () => {
   return new Elysia()
+    .use(noAnswer)
     .use(
       logger({
         withTimestamp: true,

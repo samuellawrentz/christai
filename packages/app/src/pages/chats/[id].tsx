@@ -34,36 +34,47 @@ import {
 import { ChatLayout } from "@/layouts/chat-layout";
 import { api } from "@/lib/api";
 import { keepFirstChat, readFirstChats } from "@/lib/first-chats";
+import { tellNoAnswer } from "@/lib/no-answer";
 import { queryClient } from "@/lib/query-client";
 import { supabase } from "@/lib/supabase";
 import { hasNewAnswer, textOf } from "@/utils/message-adapter";
 
-const transport = new DefaultChatTransport({
-  api: `${api.baseUrl}/chats/converse`,
-  headers: async () => {
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    return { Authorization: `Bearer ${session?.access_token}` };
-  },
-  prepareSendMessagesRequest: ({ messages, id, body }) => {
-    const lastMessage = messages[messages.length - 1];
-    const message = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
-    return { body: { conversationId: id, message, ...(body || {}) } };
-  },
-});
+const transportWith = (fetchAnswer: typeof fetch) =>
+  new DefaultChatTransport({
+    fetch: fetchAnswer,
+    api: `${api.baseUrl}/chats/converse`,
+    headers: async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      return { Authorization: `Bearer ${session?.access_token}` };
+    },
+    prepareSendMessagesRequest: ({ messages, id, body }) => {
+      const lastMessage = messages[messages.length - 1];
+      const message = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
+      return { body: { conversationId: id, message, ...(body || {}) } };
+    },
+  });
 
 /** Kept in the cache: an answer goes on when the user looks at another chat and comes back. */
 function openChat(id: string, messages: UIMessage[]) {
   const key = ["conversations", id, "chat"];
+  /** HTTP status of the last message. 0: the browser got no response. */
+  let httpStatus = 0;
   const chat =
     queryClient.getQueryData<Chat<UIMessage>>(key) ??
     new Chat({
       id,
       messages,
-      transport,
+      transport: transportWith((async (url, init) => {
+        httpStatus = 0;
+        const response = await fetch(url, init);
+        httpStatus = response.status;
+        return response;
+      }) as typeof fetch),
       // The first answer also gives the chat its title.
-      onFinish: () => {
+      onFinish: ({ message, isError }) => {
+        if (isError || !textOf(message).trim()) tellNoAnswer("member", httpStatus);
         queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
         queryClient.invalidateQueries({ queryKey: ["conversations", id] });
       },

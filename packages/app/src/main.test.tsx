@@ -22,6 +22,8 @@ const sent: string[] = [];
 const firstChats: string[] = [];
 let firstChatStatus = 200;
 let refusal = "";
+/** What the app told our API about messages without an answer. */
+let told: string[] = [];
 let cookies: string | undefined;
 let saved: object[] = [];
 let messagesFail = false;
@@ -104,6 +106,10 @@ const signIn = () =>
   );
 signIn();
 document.body.innerHTML = '<div id="root"></div>';
+navigator.sendBeacon = (url, text) => {
+  expect(url).toBe("https://api.test/no-answer");
+  return told.push(text as string) > 0;
+};
 let music = "never started";
 let musicFails = true;
 const part = { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect: () => part };
@@ -208,10 +214,12 @@ test("Ask again shows a saved answer that did not arrive, and does not ask twice
 test("it also finds the saved answer after the same question failed to send before", async () => {
   messagesFail = true;
   await write("Where?");
+  told = [];
   connectionBreaks();
   await screen.findByText(/No answer came back/);
   await write("Where?");
   await cutOff("Near");
+  await waitFor(() => expect(told).toEqual(["member 200", "member 200"]));
 
   messagesFail = false;
   save("user: Why?", "assistant: I love you.", "user: Where?", "assistant: Near you.");
@@ -532,6 +540,7 @@ test("a visitor with no free answers left is not checked again", async () => {
 });
 
 test("a message that gets no answer goes back to the field, and waits there after sign-in", async () => {
+  told = [];
   await openAsVisitor();
   await write("Are you there?");
   connectionBreaks();
@@ -545,6 +554,7 @@ test("a message that gets no answer goes back to the field, and waits there afte
   refusal = "day";
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await screen.findByText(/Today’s free messages are used up/);
+  await waitFor(() => expect(told).toEqual(["visitor 200", "visitor 0"]));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Are you here?" } });
 
   signIn();
