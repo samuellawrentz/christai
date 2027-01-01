@@ -1,6 +1,6 @@
 import type { Conversation } from "@christianai/shared";
 import dayjs from "dayjs";
-import { groupBy } from "lodash";
+import groupBy from "lodash/groupBy";
 
 export function groupConversationsByDate(conversations: Conversation[]) {
   const now = dayjs();
