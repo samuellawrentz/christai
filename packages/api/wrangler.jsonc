@@ -2,6 +2,7 @@
   "name": "christianai-api",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "api.talktojesustoday.com", "custom_domain": true }],
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   // prompt-builder.ts reads these with node:fs; on Workers they are served from /bundle.

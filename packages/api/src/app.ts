@@ -30,6 +30,9 @@ const createApp = () => {
       cors({
         origin: [
           "http://localhost:5173",
+          "https://talktojesustoday.com",
+          "https://www.talktojesustoday.com",
+          "https://app.talktojesustoday.com",
           "https://christianai.world",
           "https://www.christianai.world",
           "https://app.christianai.world",

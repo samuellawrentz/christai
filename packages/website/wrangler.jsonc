@@ -1,5 +1,6 @@
 {
   "name": "christianai-website",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "talktojesustoday.com", "custom_domain": true }, { "pattern": "www.talktojesustoday.com", "custom_domain": true }],
   "assets": { "directory": "./dist" }
 }

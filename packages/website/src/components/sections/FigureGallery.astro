@@ -39,7 +39,7 @@ const figures = [
       <div class="flex gap-4 lg:grid lg:grid-cols-7 lg:gap-5 min-w-max lg:min-w-0 stagger-children">
         {figures.map((figure, index) => (
           <a
-            href={`https://app.christianai.world/chats/new/${figure.slug}`}
+            href={`https://app.talktojesustoday.com/chats/new/${figure.slug}`}
             target="_blank"
             rel="noopener noreferrer"
             onclick="if(window.gtag){gtag('event', 'select_figure', {figure: this.dataset.figure});}"
@@ -49,7 +49,7 @@ const figures = [
           >
             <!-- Image -->
             <img
-              src={`https://app.christianai.world/images/${figure.slug}.webp`}
+              src={`https://app.talktojesustoday.com/images/${figure.slug}.webp`}
               alt={figure.name}
               class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
               loading="lazy"
