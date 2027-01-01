@@ -1,26 +1,42 @@
 @import "@christianai/ui/styles.css";
 
-@layer base {
-  :root {
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
-  }
+@font-face {
+  font-family: "Texturina";
+  src: url("/fonts/texturina.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
 
-  .dark {
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.439 0 0);
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* The window pulses while an answer is on its way */
+@keyframes lit {
+  50% {
+    fill-opacity: 0.25;
+  }
+}
+
+.glass-lit path {
+  animation: lit 1.6s ease-in-out infinite;
+}
+
+.glass-lit path:nth-child(3n) {
+  animation-delay: 0.25s;
+}
+
+.glass-lit path:nth-child(3n + 1) {
+  animation-delay: 0.5s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-lit path {
+    animation: none;
+    fill-opacity: 0.35;
   }
 }
 

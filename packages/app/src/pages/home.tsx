@@ -119,7 +119,7 @@ export function HomePage() {
   return (
     <main className="flex flex-col items-center justify-center min-h-[calc(100vh-80px)] px-6">
       <div className="w-full max-w-xl flex flex-col items-center">
-        <h1 className="font-scripture text-4xl md:text-5xl italic text-center mb-2 tracking-tight">
+        <h1 className="font-display text-4xl md:text-5xl italic text-center mb-2 tracking-tight">
           What's on your heart?
         </h1>
         <p className="text-muted-foreground text-sm mb-10 text-center h-6">
