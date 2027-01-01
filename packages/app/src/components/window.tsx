@@ -11,7 +11,7 @@ interface WindowProps {
 }
 
 /** People cut out of their picture. They stand in front of the glass. */
-const IN_FRONT: PersonSlug[] = ["jesus", "moses"];
+const IN_FRONT = Object.keys(PEOPLE) as PersonSlug[];
 
 const SLUGS = Object.keys(PEOPLE) as PersonSlug[];
 
