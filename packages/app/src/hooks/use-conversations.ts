@@ -56,6 +56,7 @@ export function useConversationMessages(conversationId: string) {
     queryFn: () => conversationsApi.getMessages(conversationId),
     enabled: !!conversationId,
     select: (data) => convertToUIMessages(withoutRepeats(data)),
+    networkMode: "always", // Without a connection it must fail, not wait: "Ask again" needs the result
     staleTime: 5000, // 5 seconds - short enough to get recent messages
     refetchOnMount: true, // Always check for updates on mount
   });

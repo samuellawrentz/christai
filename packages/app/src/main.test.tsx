@@ -18,7 +18,12 @@ const old = {
 };
 const chats = [old];
 const sent: string[] = [];
+let saved: object[] = [];
+let messagesFail = false;
+let messagesWait: Promise<void> | undefined;
 let modelSends: (...events: object[]) => void;
+let connectionEnds: () => void;
+let connectionBreaks: () => void;
 const words = (delta: string) => ({ type: "text-delta", id: "t", delta });
 
 async function answer(path: string, init?: RequestInit) {
@@ -31,7 +36,12 @@ async function answer(path: string, init?: RequestInit) {
     return Response.json({ data: chat });
   }
   if (path === "/conversations") return Response.json({ data: chats });
-  if (path.endsWith("/messages")) return Response.json({ data: [] });
+  if (path.endsWith("/messages")) {
+    await messagesWait;
+    return messagesFail
+      ? Response.json({ message: "gone" }, { status: 404 })
+      : Response.json({ data: path.includes(chat.id) ? saved : [] });
+  }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
   if (path === "/chats/converse") {
@@ -44,6 +54,8 @@ async function answer(path: string, init?: RequestInit) {
               stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
             }
           };
+          connectionEnds = () => stream.close();
+          connectionBreaks = () => stream.error(new TypeError("network"));
         },
       }),
       { headers: { "Content-Type": "text/event-stream" } },
@@ -92,6 +104,112 @@ test("a new account can write to Jesus at once, without questions first", async 
   await screen.findByText("I am");
   expect(screen.queryAllByRole("dialog").length).toBe(0);
   expect(location.pathname).toBe(`/chats/${chat.id}`);
+});
+
+test("an answer goes on while another chat is open", async () => {
+  fireEvent.click(screen.getAllByRole("link", { name: /Old chat/ })[0]!);
+  await screen.findByRole("heading", { name: /Old chat/ });
+  modelSends(words(" with"));
+  fireEvent.click(screen.getAllByRole("link", { name: /Talk with Jesus/ })[0]!);
+  await screen.findByText("I am with");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+
+  modelSends(words(" you."), { type: "text-end", id: "t" }, { type: "finish" });
+  connectionEnds();
+  await screen.findByText("I am with you.");
+  expect(sent).toHaveLength(1);
+});
+
+test("an answer stays on the page when loading the chat again fails", async () => {
+  messagesFail = true;
+  await queryClient.invalidateQueries({ queryKey: ["conversations", chat.id] });
+  screen.getByText("I am with you.");
+});
+
+const write = async (text: string) => {
+  const before = sent.length;
+  fireEvent.change(screen.getByLabelText(/^Write to Jesus/), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sent).toHaveLength(before + 1));
+};
+const cutOff = async (text: string) => {
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words(text));
+  await screen.findByText(text);
+  connectionBreaks();
+  await screen.findByText(/The answer was cut off/);
+};
+const save = (...rows: string[]) => {
+  saved = rows.map((row) => {
+    const [role, content] = row.split(": ");
+    return { id: row, role, content };
+  });
+};
+const askAgain = () => fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+
+test("Ask again shows a saved answer that did not arrive, and does not ask twice", async () => {
+  await write("Why?");
+  await cutOff("Because");
+
+  askAgain();
+  await screen.findByText("No connection. Please try again.");
+  screen.getByText("Because");
+  expect(sent).toHaveLength(2);
+
+  messagesFail = false;
+  save("user: I feel alone.", "assistant: I am with you.", "user: Why?", "assistant: I love you.");
+  askAgain();
+  await screen.findByText("I love you.");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+  expect(sent).toHaveLength(2);
+});
+
+test("it also finds the saved answer after the same question failed to send before", async () => {
+  messagesFail = true;
+  await write("Where?");
+  connectionBreaks();
+  await screen.findByText(/No answer came back/);
+  await write("Where?");
+  await cutOff("Near");
+
+  messagesFail = false;
+  save("user: Why?", "assistant: I love you.", "user: Where?", "assistant: Near you.");
+  askAgain();
+  await screen.findByText("Near you.");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+  expect(screen.getAllByText("Where?")).toHaveLength(1);
+  expect(sent).toHaveLength(4);
+});
+
+test("Ask again sends the question again when no answer was saved", async () => {
+  save("user: Where?", "assistant: Near you.", "user: When?");
+  await write("When?");
+  await cutOff("No");
+
+  askAgain();
+  await waitFor(() => expect(sent).toHaveLength(6));
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Now."), { type: "finish" });
+  connectionEnds();
+  await screen.findByText("Now.");
+  await waitFor(() => expect(screen.queryAllByRole("alert").length).toBe(0));
+  expect(screen.getAllByText("When?")).toHaveLength(1);
+});
+
+test("Ask again does nothing when the user wrote something new in the meantime", async () => {
+  await write("Who?");
+  await cutOff("He");
+  let go = () => {};
+  messagesWait = new Promise((resolve) => {
+    go = resolve;
+  });
+  askAgain();
+  await write("How?");
+  go();
+  await messagesWait;
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("So."), { type: "finish" });
+  connectionEnds();
+  await screen.findByText("So.");
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  expect(sent).toHaveLength(8);
 });
 
 test("sign-out clears the chats from memory", async () => {

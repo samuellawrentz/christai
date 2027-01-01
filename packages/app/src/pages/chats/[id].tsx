@@ -1,6 +1,6 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
+import { Chat, useChat } from "@ai-sdk/react";
 import {
   Button,
   Dialog,
@@ -20,7 +20,7 @@ import {
 } from "@christianai/ui";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowDownIcon, CheckIcon, CopyIcon, Loader2, PencilIcon, ShareIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useStickToBottom } from "use-stick-to-bottom";
@@ -35,7 +35,43 @@ import { ChatLayout } from "@/layouts/chat-layout";
 import { api } from "@/lib/api";
 import { queryClient } from "@/lib/query-client";
 import { supabase } from "@/lib/supabase";
-import { textOf } from "@/utils/message-adapter";
+import { hasNewAnswer, textOf } from "@/utils/message-adapter";
+
+const transport = new DefaultChatTransport({
+  api: `${api.baseUrl}/chats/converse`,
+  headers: async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    return { Authorization: `Bearer ${session?.access_token}` };
+  },
+  prepareSendMessagesRequest: ({ messages, id, body }) => {
+    const lastMessage = messages[messages.length - 1];
+    const message = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
+    return { body: { conversationId: id, message, ...(body || {}) } };
+  },
+});
+
+/** Kept in the cache: an answer goes on when the user looks at another chat and comes back. */
+function openChat(id: string, messages: UIMessage[]) {
+  const key = ["conversations", id, "chat"];
+  const chat =
+    queryClient.getQueryData<Chat<UIMessage>>(key) ??
+    new Chat({
+      id,
+      messages,
+      transport,
+      // The first answer also gives the chat its title.
+      onFinish: () => {
+        queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
+        queryClient.invalidateQueries({ queryKey: ["conversations", id] });
+      },
+    });
+  // The cache drops what no page reads after five minutes, also during an answer.
+  queryClient.setQueryDefaults(key, { gcTime: Number.POSITIVE_INFINITY });
+  queryClient.setQueryData(key, chat);
+  return chat;
+}
 
 export const ConversationPage = () => {
   const params = useParams<{ conversationId: string }>();
@@ -47,7 +83,7 @@ export const ConversationPage = () => {
   const initialMessageRef = useRef<{ [key: string]: string | undefined }>({});
   const stateMessage = (location.state as { initialMessage?: string })?.initialMessage;
 
-  if (conversationId && stateMessage && !initialMessageRef.current[conversationId]) {
+  if (conversationId && stateMessage && initialMessageRef.current[conversationId] === undefined) {
     initialMessageRef.current[conversationId] = stateMessage;
   }
 
@@ -68,6 +104,10 @@ export const ConversationPage = () => {
       key={conversationId}
       conversationId={conversationId}
       initialMessage={initialMessageRef.current[conversationId]}
+      // Coming back to this chat must not send the message again.
+      onInitialMessageSent={() => {
+        initialMessageRef.current[conversationId] = "";
+      }}
     />
   );
 };
@@ -75,17 +115,15 @@ export const ConversationPage = () => {
 function ConversationLoader({
   conversationId,
   initialMessage,
-}: {
-  conversationId: string;
-  initialMessage?: string;
-}) {
+  onInitialMessageSent,
+}: Omit<ConversationCoreProps, "messagesData">) {
   const {
     data: messagesData,
     isLoading: msgsLoading,
     error,
   } = useConversationMessages(conversationId);
 
-  if (error) {
+  if (error && !messagesData) {
     return (
       <div className="absolute inset-0 grid place-items-center">
         <p className="text-center">This chat did not load. Check your connection and reload.</p>
@@ -105,6 +143,7 @@ function ConversationLoader({
       conversationId={conversationId}
       messagesData={messagesData}
       initialMessage={initialMessage}
+      onInitialMessageSent={onInitialMessageSent}
     />
   );
 }
@@ -113,9 +152,15 @@ interface ConversationCoreProps {
   conversationId: string;
   messagesData: UIMessage[];
   initialMessage?: string;
+  onInitialMessageSent: () => void;
 }
 
-function ConversationCore({ conversationId, messagesData, initialMessage }: ConversationCoreProps) {
+function ConversationCore({
+  conversationId,
+  messagesData,
+  initialMessage,
+  onInitialMessageSent,
+}: ConversationCoreProps) {
   const [input, setInput] = useState("");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
@@ -131,38 +176,9 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
   const updateTitle = useUpdateTitle();
   const createShare = useCreateShare();
 
-  // Memoize transport - stable reference
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: `${api.baseUrl}/chats/converse`,
-        headers: async () => {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
-          return { Authorization: `Bearer ${session?.access_token}` };
-        },
-        prepareSendMessagesRequest: ({ messages: uiMessages, id, body }) => {
-          const lastMessage = uiMessages[uiMessages.length - 1];
-          const messageText = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
-          return {
-            body: { conversationId: id, message: messageText, ...(body || {}) },
-          };
-        },
-      }),
-    [],
-  );
-
-  const { messages, sendMessage, regenerate, status, setMessages } = useChat({
-    id: conversationId,
-    messages: messagesData,
-    transport,
-    // The first answer also gives the chat its title.
-    onFinish: () => {
-      queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
-      queryClient.invalidateQueries({ queryKey: ["conversations", conversationId], exact: true });
-    },
-  });
+  const [chat] = useState(() => openChat(conversationId, messagesData));
+  const { messages, sendMessage, regenerate, status, setMessages, clearError } = useChat({ chat });
+  const { refetch, isFetching } = useConversationMessages(conversationId);
   const busy = status === "submitted" || status === "streaming";
   const lastMessage = messages.at(-1);
   const answered = lastMessage?.role === "assistant" && !!textOf(lastMessage).trim();
@@ -171,19 +187,35 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
 
   // Sync messages imperatively when data changes — useChat's messages prop is initialization-only
   useEffect(() => {
-    if (messagesData && messagesData.length > 0) {
-      // A refetch can land while an answer is coming in: never go back to fewer messages.
-      setMessages((shown) => (messagesData.length < shown.length ? shown : messagesData));
+    // A refetch can be older than the last answer: never go back to fewer messages.
+    const shown = chat.messages;
+    if (!busy && (messagesData.length >= shown.length || hasNewAnswer(messagesData, shown))) {
+      setMessages(messagesData);
+      clearError();
     }
-  }, [messagesData, setMessages]);
+  }, [busy, chat, messagesData, setMessages, clearError]);
+
+  // The answer can be saved although it did not arrive. Then the effect above shows it.
+  const askAgain = async () => {
+    const questions = () => chat.messages.filter(({ role }) => role === "user").length;
+    const before = questions();
+    const { data, isError } = await refetch();
+    if (questions() !== before) return; // The user wrote something new in the meantime.
+    if (isError || !data) {
+      toast.error("No connection. Please try again.");
+    } else if (!hasNewAnswer(data, chat.messages)) {
+      regenerate();
+    }
+  };
 
   // Send initial message once
   useEffect(() => {
     if (initialMessage && !initialMessageSentRef.current) {
       initialMessageSentRef.current = true;
+      onInitialMessageSent();
       sendMessage({ text: initialMessage });
     }
-  }, [initialMessage, sendMessage]);
+  }, [initialMessage, onInitialMessageSent, sendMessage]);
 
   // Title editing handlers
   const startEditingTitle = () => {
@@ -335,8 +367,8 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
           )}
           {noAnswer && (
             <div role="alert" className="flex flex-wrap items-center gap-3">
-              No answer came back.
-              <Button variant="outline" onClick={() => regenerate()}>
+              {answered ? "The answer was cut off." : "No answer came back."}
+              <Button variant="outline" onClick={askAgain} disabled={isFetching}>
                 Ask again
               </Button>
             </div>
