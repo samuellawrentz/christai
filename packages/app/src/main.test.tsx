@@ -1,0 +1,219 @@
+import { expect, test } from "bun:test";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+
+const user = { id: "new", email: "new@example.com", preferences: null };
+const jesus = { id: 1, slug: "jesus", display_name: "Jesus Christ", is_active: true };
+const chat = {
+  id: "3f0c1b52-7c0e-4f6e-9a55-0d6b6a1c9e11",
+  figure_id: 1,
+  title: null,
+  figures: jesus,
+};
+const old = {
+  id: "old",
+  figure_id: 1,
+  title: "Old chat",
+  figures: jesus,
+  updated_at: "2026-12-31",
+};
+const chats = [old];
+const sent: string[] = [];
+let saved: object[] = [];
+let messagesFail = false;
+let messagesWait: Promise<void> | undefined;
+let modelSends: (...events: object[]) => void;
+let connectionEnds: () => void;
+let connectionBreaks: () => void;
+const words = (delta: string) => ({ type: "text-delta", id: "t", delta });
+
+async function answer(path: string, init?: RequestInit) {
+  if (path === "/auth/v1/logout") return new Response(null, { status: 204 });
+  if (path === "/users/me") return Response.json({ data: user });
+  if (path === "/figures") return Response.json({ data: [jesus] });
+  if (path === "/figures/jesus") return Response.json({ data: jesus });
+  if (path === "/conversations" && init?.method === "POST") {
+    chats.unshift({ ...chat, title: "", updated_at: "2027-01-01" });
+    return Response.json({ data: chat });
+  }
+  if (path === "/conversations") return Response.json({ data: chats });
+  if (path.endsWith("/messages")) {
+    await messagesWait;
+    return messagesFail
+      ? Response.json({ message: "gone" }, { status: 404 })
+      : Response.json({ data: path.includes(chat.id) ? saved : [] });
+  }
+  if (path === "/conversations/old") return Response.json({ data: old });
+  if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
+  if (path === "/chats/converse") {
+    sent.push(init?.body as string);
+    return new Response(
+      new ReadableStream({
+        start(stream) {
+          modelSends = (...events) => {
+            for (const event of events) {
+              stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+            }
+          };
+          connectionEnds = () => stream.close();
+          connectionBreaks = () => stream.error(new TypeError("network"));
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  }
+  throw new Error(`Unexpected request ${path}`);
+}
+
+// The page's own fetch and streams do not work together in this fake browser.
+const { Response, ReadableStream, TransformStream, TextDecoderStream } = globalThis;
+GlobalRegistrator.register({ url: "https://app.test/home" });
+Object.assign(globalThis, { Response, ReadableStream, TransformStream, TextDecoderStream });
+process.env.VITE_SUPABASE_URL = "https://db.test";
+process.env.VITE_SUPABASE_ANON_KEY = "public";
+process.env.VITE_API_URL = "https://api.test";
+globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
+  answer(new URL(input instanceof Request ? input.url : input).pathname, init)) as typeof fetch;
+localStorage.setItem(
+  "sb-db-auth-token",
+  JSON.stringify({
+    access_token: "a.b.c",
+    refresh_token: "r",
+    token_type: "bearer",
+    expires_at: Date.now() / 1000 + 3600,
+    user,
+  }),
+);
+document.body.innerHTML = '<div id="root"></div>';
+// Needs the page that is set up above.
+const { screen, fireEvent, waitFor } = await import("@testing-library/react");
+
+const { queryClient } = await import("./lib/query-client");
+const { useAuthStore } = await import("./shared/hooks/use-auth");
+
+test("a new account can write to Jesus at once, without questions first", async () => {
+  await import("./main");
+
+  await screen.findByRole("heading", { name: "What’s on your heart?" });
+  // This link shows only after the app knows that the account has no preferences.
+  await screen.findByRole("link", { name: "Choose how it speaks to you" });
+  expect(screen.queryAllByRole("dialog").length).toBe(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "I feel alone." }));
+  await waitFor(() => expect(sent.join()).toContain("I feel alone."));
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("I am"));
+  await screen.findByText("I am");
+  expect(screen.queryAllByRole("dialog").length).toBe(0);
+  expect(location.pathname).toBe(`/chats/${chat.id}`);
+});
+
+test("an answer goes on while another chat is open", async () => {
+  fireEvent.click(screen.getAllByRole("link", { name: /Old chat/ })[0]!);
+  await screen.findByRole("heading", { name: /Old chat/ });
+  modelSends(words(" with"));
+  fireEvent.click(screen.getAllByRole("link", { name: /Talk with Jesus/ })[0]!);
+  await screen.findByText("I am with");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+
+  modelSends(words(" you."), { type: "text-end", id: "t" }, { type: "finish" });
+  connectionEnds();
+  await screen.findByText("I am with you.");
+  expect(sent).toHaveLength(1);
+});
+
+test("an answer stays on the page when loading the chat again fails", async () => {
+  messagesFail = true;
+  await queryClient.invalidateQueries({ queryKey: ["conversations", chat.id] });
+  screen.getByText("I am with you.");
+});
+
+const write = async (text: string) => {
+  const before = sent.length;
+  fireEvent.change(screen.getByLabelText(/^Write to Jesus/), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sent).toHaveLength(before + 1));
+};
+const cutOff = async (text: string) => {
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words(text));
+  await screen.findByText(text);
+  connectionBreaks();
+  await screen.findByText(/The answer was cut off/);
+};
+const save = (...rows: string[]) => {
+  saved = rows.map((row) => {
+    const [role, content] = row.split(": ");
+    return { id: row, role, content };
+  });
+};
+const askAgain = () => fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+
+test("Ask again shows a saved answer that did not arrive, and does not ask twice", async () => {
+  await write("Why?");
+  await cutOff("Because");
+
+  askAgain();
+  await screen.findByText("No connection. Please try again.");
+  screen.getByText("Because");
+  expect(sent).toHaveLength(2);
+
+  messagesFail = false;
+  save("user: I feel alone.", "assistant: I am with you.", "user: Why?", "assistant: I love you.");
+  askAgain();
+  await screen.findByText("I love you.");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+  expect(sent).toHaveLength(2);
+});
+
+test("it also finds the saved answer after the same question failed to send before", async () => {
+  messagesFail = true;
+  await write("Where?");
+  connectionBreaks();
+  await screen.findByText(/No answer came back/);
+  await write("Where?");
+  await cutOff("Near");
+
+  messagesFail = false;
+  save("user: Why?", "assistant: I love you.", "user: Where?", "assistant: Near you.");
+  askAgain();
+  await screen.findByText("Near you.");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+  expect(screen.getAllByText("Where?")).toHaveLength(1);
+  expect(sent).toHaveLength(4);
+});
+
+test("Ask again sends the question again when no answer was saved", async () => {
+  save("user: Where?", "assistant: Near you.", "user: When?");
+  await write("When?");
+  await cutOff("No");
+
+  askAgain();
+  await waitFor(() => expect(sent).toHaveLength(6));
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Now."), { type: "finish" });
+  connectionEnds();
+  await screen.findByText("Now.");
+  await waitFor(() => expect(screen.queryAllByRole("alert").length).toBe(0));
+  expect(screen.getAllByText("When?")).toHaveLength(1);
+});
+
+test("Ask again does nothing when the user wrote something new in the meantime", async () => {
+  await write("Who?");
+  await cutOff("He");
+  let go = () => {};
+  messagesWait = new Promise((resolve) => {
+    go = resolve;
+  });
+  askAgain();
+  await write("How?");
+  go();
+  await messagesWait;
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("So."), { type: "finish" });
+  connectionEnds();
+  await screen.findByText("So.");
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+  expect(sent).toHaveLength(8);
+});
+
+test("sign-out clears the chats from memory", async () => {
+  expect(queryClient.getQueriesData({ queryKey: ["conversations", chat.id] })).not.toBeEmpty();
+  await useAuthStore.getState().signOut();
+  expect(queryClient.getQueriesData({ queryKey: ["conversations", chat.id] })).toBeEmpty();
+});

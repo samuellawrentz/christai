@@ -1,6 +1,7 @@
 import {
   Avatar,
   AvatarFallback,
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -14,9 +15,12 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@christianai/ui";
-import { MessageCircle, Moon, Settings, Sun, User } from "lucide-react";
+import { MessageCircle, Moon, Plus, Settings, Sun, Users } from "lucide-react";
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Brand } from "@/components/layout/brand";
 import { useConversations } from "@/hooks/use-conversations";
 import { useTheme } from "@/hooks/use-theme";
 import { useUser } from "@/hooks/use-user";
@@ -30,48 +34,43 @@ export function AppSidebar() {
   const { data: conversations = [] } = useConversations();
   const { resolvedTheme, setTheme } = useTheme(user?.preferences);
 
+  // On a phone the sidebar covers the page that was just opened.
+  const { setOpenMobile } = useSidebar();
+  useEffect(() => {
+    if (location.key) setOpenMobile(false);
+  }, [location.key, setOpenMobile]);
+
   const handleSignOut = async () => {
     await signOut();
   };
 
-  // Get last 20 conversations sorted by last_message_at or created_at
-  const recentConversations = conversations
-    .sort((a, b) => {
-      const aDate = a.last_message_at || a.updated_at;
-      const bDate = b.last_message_at || b.updated_at;
-      return new Date(bDate).getTime() - new Date(aDate).getTime();
-    })
-    .slice(0, 20);
-
-  const groupedChats = groupConversationsByDate(recentConversations);
+  const groupedChats = groupConversationsByDate(conversations.slice(0, 20));
 
   return (
-    <Sidebar className="backdrop-blur-md sticky top-0 z-50 shadow-sm transition-all duration-300">
-      <SidebarHeader>
-        <Link to="/home" className="flex w-full h-14 items-center gap-3 px-4 py-4">
-          <img src="/images/logo.svg" alt="Talk to Jesus" className="h-8 w-auto" loading="eager" />
-        </Link>
+    <Sidebar>
+      <SidebarHeader className="gap-3 p-4">
+        <Brand />
+        <Button asChild className="justify-start text-base">
+          <Link to="/home">
+            <Plus /> New chat
+          </Link>
+        </Button>
       </SidebarHeader>
 
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            {recentConversations.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-8 text-gray-500">
-                <MessageCircle className="w-12 h-12 mb-2 opacity-50" />
-                <p className="text-sm">No conversations yet</p>
-              </div>
+            {conversations.length === 0 ? (
+              <p className="px-2 py-4 text-sm text-muted-foreground">Your chats will show here.</p>
             ) : (
               <SidebarMenu>
                 {Object.entries(groupedChats).map(([dateGroup, chats]) => (
                   <div key={dateGroup}>
-                    <div className="px-2 py-1 text-xs font-medium text-gray-400 uppercase tracking-wide">
-                      {dateGroup}
-                    </div>
+                    <div className="px-2 pb-1 pt-3 text-sm text-muted-foreground">{dateGroup}</div>
                     {chats.map((chat) => {
                       const isActive = location.pathname === `/chats/${chat.id}`;
                       const figureName = chat.figures?.display_name || "Unknown";
-                      const title = chat.title || `Chat with ${figureName}`;
+                      const title = chat.title || `Talk with ${figureName}`;
 
                       return (
                         <SidebarMenuItem key={chat.id}>
@@ -94,6 +93,22 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={location.pathname === "/chats"}>
+              <Link to="/chats">
+                <MessageCircle />
+                All chats
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild isActive={location.pathname === "/figures"}>
+              <Link to="/figures">
+                <Users />
+                Talk to someone else
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
               className="w-full"
@@ -103,7 +118,7 @@ export function AppSidebar() {
               ) : (
                 <Moon className="w-4 h-4" />
               )}
-              <span>{resolvedTheme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+              <span>{resolvedTheme === "dark" ? "Light colours" : "Dark colours"}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
@@ -111,7 +126,7 @@ export function AppSidebar() {
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton className="w-full">
                   <Avatar className="w-6 h-6">
-                    <AvatarFallback className="bg-blue-100 text-blue-600">
+                    <AvatarFallback className="bg-lemon text-ink">
                       {user?.email?.[0]?.toUpperCase() || "U"}
                     </AvatarFallback>
                   </Avatar>
@@ -121,17 +136,11 @@ export function AppSidebar() {
               <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuItem asChild>
                   <Link to="/profile" className="flex items-center gap-2">
-                    <User className="w-4 h-4" />
-                    Profile
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/profile" className="flex items-center gap-2">
                     <Settings className="w-4 h-4" />
-                    Settings
+                    Preferences
                   </Link>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleSignOut}>Sign Out</DropdownMenuItem>
+                <DropdownMenuItem onClick={handleSignOut}>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>

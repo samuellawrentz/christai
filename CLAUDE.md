@@ -60,7 +60,7 @@ PORT=3001
 # App
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
-VITE_API_URL=https://api.christianai.world
+VITE_API_URL=https://api.talktojesustoday.com
 ```
 
 ## Bun Guidelines

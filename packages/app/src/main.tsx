@@ -8,7 +8,7 @@ import { useTheme } from "./hooks/use-theme";
 import { useUser } from "./hooks/use-user";
 import { queryClient } from "./lib/query-client";
 import { LoginPage } from "./pages/auth/login";
-import { ProtectedRoute } from "./pages/auth/protected-route";
+import { getStart, ProtectedRoute } from "./pages/auth/protected-route";
 import { useAuth, useInitAuth } from "./shared/hooks/use-auth";
 import "./index.css";
 
@@ -33,9 +33,6 @@ function lazyAt(path: RegExp, load: () => Promise<{ default: ComponentType }>) {
   return lazy(load);
 }
 
-const SignupPage = lazyAt(/^\/signup/, () =>
-  import("./pages/auth/signup").then((m) => ({ default: m.SignupPage })),
-);
 const ConversationPage = lazyAt(/^\/chats\/(?!new\/)./, () =>
   import("./pages/chats/[id]").then((m) => ({ default: m.ConversationPage })),
 );
@@ -57,9 +54,6 @@ const SharePage = lazyAt(/^\/share\//, () =>
 const SIGNED_IN = /^\/(home|chats|figures|profile)/;
 const AppLayout = lazyAt(SIGNED_IN, () =>
   import("./layouts/app-layout").then((m) => ({ default: m.AppLayout })),
-);
-const PreferencesWrapper = lazyAt(SIGNED_IN, () =>
-  import("./components/preferences-wrapper").then((m) => ({ default: m.PreferencesWrapper })),
 );
 
 class PageErrorBoundary extends React.Component<{ children: ReactNode }, { failed: boolean }> {
@@ -104,23 +98,21 @@ function App() {
             <Routes>
               <Route
                 path="/"
-                element={userAuthenticated ? <Navigate replace to="/home" /> : <LoginPage />}
+                element={userAuthenticated ? <Navigate replace to={getStart()} /> : <LoginPage />}
               />
               <Route
                 path="/signup"
-                element={userAuthenticated ? <Navigate replace to="/home" /> : <SignupPage />}
+                element={userAuthenticated ? <Navigate replace to={getStart()} /> : <LoginPage />}
               />
               <Route path="/share/:token" element={<SharePage />} />
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
-                  <Route element={<PreferencesWrapper />}>
-                    <Route path="/home" element={<NewConversationPage />} />
-                    <Route path="/chats" element={<ChatsListPage />} />
-                    <Route path="/chats/new/:slug" element={<NewConversationPage />} />
-                    <Route path="/chats/:conversationId" element={<ConversationPage />} />
-                    <Route path="/figures" element={<FiguresPage />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                  </Route>
+                  <Route path="/home" element={<NewConversationPage key="home" />} />
+                  <Route path="/chats" element={<ChatsListPage />} />
+                  <Route path="/chats/new/:slug" element={<NewConversationPage />} />
+                  <Route path="/chats/:conversationId" element={<ConversationPage />} />
+                  <Route path="/figures" element={<FiguresPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
                 </Route>
               </Route>
             </Routes>

@@ -1,55 +1,61 @@
-import { Input, Skeleton } from "@christianai/ui";
-import { useState } from "react";
-import { FigureGrid } from "@/components/figures/figure-grid";
+import { Skeleton } from "@christianai/ui";
+import { Link } from "react-router-dom";
+import { Window } from "@/components/window";
 import { useFigures } from "@/hooks/use-figures";
 import { useSubscription } from "@/hooks/use-subscription";
 
 export function FiguresPage() {
-  const [searchQuery, setSearchQuery] = useState("");
   const { data: figures, isLoading, error } = useFigures();
   const { data: subscription } = useSubscription();
-
   const userHasPro = subscription?.data?.status === "pro";
 
-  const filteredFigures =
-    figures?.filter((figure) =>
-      figure.display_name.toLowerCase().includes(searchQuery.toLowerCase()),
-    ) ?? [];
-
-  if (isLoading) {
-    return (
-      <main className="container mx-auto px-4 py-8 pb-24 lg:pb-8">
-        <Skeleton className="h-10 w-64 mb-6" />
-        <Skeleton className="h-10 w-full mb-6" />
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-48 w-full" />
-          ))}
-        </div>
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className="container mx-auto px-4 py-8 pb-24 lg:pb-8">
-        <h1 className="text-3xl font-bold mb-6">Biblical Figures</h1>
-        <div className="text-center text-red-600">Failed to load figures. Please try again.</div>
-      </main>
-    );
-  }
+  const people = [...(figures ?? [])].sort(
+    (a, b) => Number(b.slug === "jesus") - Number(a.slug === "jesus"),
+  );
 
   return (
-    <main className="container mx-auto px-4 py-8 pb-24 lg:pb-8">
-      <h1 className="text-3xl font-bold mb-6">Biblical Figures</h1>
-      <Input
-        type="text"
-        placeholder="Search by name..."
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="mb-6"
-      />
-      <FigureGrid figures={filteredFigures} userHasPro={userHasPro} />
+    <main className="mx-auto max-w-6xl px-4 py-8 lg:px-8">
+      <h1 className="mb-8 font-display text-4xl font-extrabold tracking-tight">
+        Who do you want to talk to?
+      </h1>
+      {error && <p>The list did not load. Check your connection and reload.</p>}
+      <ul className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+        {isLoading &&
+          Array.from({ length: 10 }, (_, i) => (
+            <li key={i}>
+              <Skeleton className="aspect-3/4 rounded-t-full" />
+            </li>
+          ))}
+        {people.map((person) => {
+          const locked = person.requires_pro && !userHasPro;
+          const card = (
+            <>
+              <Window
+                name={person.display_name}
+                src={person.avatar_url ?? `/images/${person.slug}.webp`}
+                className={locked ? "opacity-50 grayscale" : undefined}
+              />
+              <span className="mt-3 block font-display text-xl font-bold group-hover:underline">
+                {person.display_name}
+              </span>
+              <span className="line-clamp-2 text-sm text-muted-foreground">
+                {locked ? "Needs a Pro account" : person.description}
+              </span>
+            </>
+          );
+          return (
+            <li key={person.id}>
+              {locked ? (
+                card
+              ) : (
+                <Link to={`/chats/new/${person.slug}`} className="group block">
+                  {card}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </main>
   );
 }

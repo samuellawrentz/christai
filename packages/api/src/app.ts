@@ -33,9 +33,6 @@ const createApp = () => {
           "https://talktojesustoday.com",
           "https://www.talktojesustoday.com",
           "https://app.talktojesustoday.com",
-          "https://christianai.world",
-          "https://www.christianai.world",
-          "https://app.christianai.world",
           "http://localhost:8081",
           // Lets a workers.dev copy of the app call the API before DNS moves.
           ...(process.env.EXTRA_CORS_ORIGIN ? [process.env.EXTRA_CORS_ORIGIN] : []),

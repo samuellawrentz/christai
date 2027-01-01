@@ -76,7 +76,7 @@ Add these in Vercel Dashboard → Settings → Environment Variables:
 ```env
 VITE_SUPABASE_URL=your_supabase_url_here
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
-VITE_API_URL=https://api.christianai.world
+VITE_API_URL=https://api.talktojesustoday.com
 ```
 
 ### 4. Custom Domain
@@ -262,14 +262,14 @@ bun --bun run build
 
 ### Website (`.env.local`)
 ```env
-VITE_API_URL=https://api.christianai.world
+VITE_API_URL=https://api.talktojesustoday.com
 ```
 
 ### App (Vercel Environment Variables)
 ```env
 VITE_SUPABASE_URL=https://[project].supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...
-VITE_API_URL=https://api.christianai.world
+VITE_API_URL=https://api.talktojesustoday.com
 ```
 
 ### API (Render Environment Variables)

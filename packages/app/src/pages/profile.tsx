@@ -19,9 +19,9 @@ export function ProfilePage() {
     try {
       await savePreferences(preferences);
       setDialogOpen(false);
-      toast.success("Preferences updated successfully!");
+      toast.success("Preferences saved");
     } catch (error) {
-      toast.error("Failed to update preferences");
+      toast.error("Preferences were not saved. Try again.");
       throw error; // Re-throw to let dialog handle error state
     }
   };
@@ -37,15 +37,14 @@ export function ProfilePage() {
   };
 
   return (
-    <main className="container mx-auto px-4 py-8 pb-24 lg:pb-8">
-      <h1 className="text-3xl font-serif mb-6">Profile</h1>
+    <main className="mx-auto max-w-3xl px-4 py-8">
+      <h1 className="mb-6 font-display text-4xl font-extrabold tracking-tight">Preferences</h1>
 
       <div className="space-y-6">
         {/* User Info */}
         <Card>
           <CardHeader>
-            <CardTitle>Account Information</CardTitle>
-            <CardDescription>Your account details and settings</CardDescription>
+            <CardTitle>Account</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
@@ -59,10 +58,8 @@ export function ProfilePage() {
         {/* Preferences */}
         <Card>
           <CardHeader>
-            <CardTitle>Conversation Preferences</CardTitle>
-            <CardDescription>
-              These preferences help personalize your conversations with biblical figures
-            </CardDescription>
+            <CardTitle>How you are spoken to</CardTitle>
+            <CardDescription>Used in every chat, with Jesus and with everyone else</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
@@ -86,7 +83,9 @@ export function ProfilePage() {
               </div>
 
               <div className="pt-4">
-                <Button onClick={() => setDialogOpen(true)}>Edit Preferences</Button>
+                <Button onClick={() => setDialogOpen(true)} disabled={!user}>
+                  Change
+                </Button>
               </div>
             </div>
           </CardContent>
@@ -95,10 +94,9 @@ export function ProfilePage() {
 
       <PreferencesDialog
         open={dialogOpen}
-        initialPreferences={user?.preferences || {}}
+        initialPreferences={user?.preferences ?? undefined}
         onSave={handleSave}
         onCancel={() => setDialogOpen(false)}
-        allowCancel={true}
       />
     </main>
   );
