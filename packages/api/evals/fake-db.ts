@@ -42,14 +42,12 @@ export async function answerFromTables(tables: Tables, url: URL, init?: RequestI
     figures: tables.figures?.find(({ id }) => id === row.figure_id),
     conversations: tables.conversations?.find(({ id }) => id === row.conversation_id),
   }));
-  const {
-    order,
-    limit,
-    or,
-    select: _,
-    columns: __,
-    ...filters
-  } = Object.fromEntries(url.searchParams);
+  const { order, limit, or, select, columns: _, ...filters } = Object.fromEntries(url.searchParams);
+  // An ordinary join keeps the row, so a filter on it does not do what it looks like.
+  const join = Object.keys(filters)
+    .find((path) => path.includes("."))
+    ?.split(".")[0];
+  if (join && !select?.includes(`${join}!inner`)) throw new Error(`${join} needs !inner`);
   let found: Row[] = joined.filter((row) =>
     Object.entries(filters).every(([path, filter]) => passes(row, path, filter)),
   );
