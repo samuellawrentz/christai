@@ -1,4 +1,4 @@
-import type { Message } from "@christianai/shared/types/api/models";
+import type { Figure, Message } from "@christianai/shared/types/api/models";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { toast } from "sonner";
@@ -17,10 +17,16 @@ export function useCreateConversation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (figureId: number) => conversationsApi.create(figureId),
-    onSuccess: () => {
+    mutationFn: (figure: Figure) => conversationsApi.create(figure.id),
+    onSuccess: (conversation, figure) => {
+      // A new chat is empty: fill the cache so the first message goes out without two more requests.
+      queryClient.setQueryData(["conversations", conversation.id], {
+        ...conversation,
+        figures: figure,
+      });
+      queryClient.setQueryData(["conversations", conversation.id, "messages"], []);
       // Invalidate conversations list to refetch
-      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
       // Note: Navigation is handled by the component, not here
     },
     onError: (error) => {

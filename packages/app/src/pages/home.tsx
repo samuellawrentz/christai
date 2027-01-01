@@ -89,7 +89,7 @@ export function HomePage() {
     try {
       const message = input;
       setInput("");
-      const newConversation = await createConversation.mutateAsync(selectedFigure.id);
+      const newConversation = await createConversation.mutateAsync(selectedFigure);
       navigate(`/chats/${newConversation.id}`, {
         replace: true,
         state: { initialMessage: message },

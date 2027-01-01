@@ -1,114 +1,132 @@
-"use client";
-
 import {
+  Button,
+  Loader,
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
   PromptInputSubmit,
   PromptInputTextarea,
-  ScrollArea,
 } from "@christianai/ui";
-import { ArrowDownIcon, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { useStickToBottom } from "use-stick-to-bottom";
-import { EmptyState } from "@/components/empty-state";
+import { Window } from "@/components/window";
 import { useCreateConversation } from "@/hooks/use-conversations";
 import { useFigure } from "@/hooks/use-figures";
-import { queryClient } from "@/lib/query-client";
+import { usePreferences } from "@/hooks/use-preferences";
+import { ChatLayout } from "@/layouts/chat-layout";
+
+// The same six lines as the window on the landing page.
+const TO_JESUS = [
+  "I’m worn out.",
+  "I’m afraid of what’s coming.",
+  "Can I still be forgiven?",
+  "I lost someone I love.",
+  "I feel alone.",
+  "I don’t know how to pray.",
+];
+const TO_OTHERS = [
+  "Tell me your story.",
+  "When were you afraid?",
+  "What did God ask of you?",
+  "What did you get wrong?",
+];
 
 export function NewConversationPage() {
-  const { slug } = useParams<{ slug: string }>();
+  const { slug = "jesus" } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
+  const [starting, setStarting] = useState(false);
+  const { data: figure, isError, refetch } = useFigure(slug);
+  const { loading: userLoading, hasPreferences } = usePreferences();
+  const createConversation = useCreateConversation();
+
+  const isJesus = slug === "jesus";
+  const name = isJesus ? "Jesus" : (figure?.display_name ?? "");
+  const src = `/images/${slug}.webp`;
 
   // The chat page sends the first message, so have it ready before the user submits.
   useEffect(() => {
     import("./[id]").catch(() => {});
   }, []);
 
-  // Create useStickToBottom instance connected to ScrollArea viewport
-  const stickToBottomInstance = useStickToBottom();
-
-  // Load figure details
-  const { data: figure, isLoading: figureLoading } = useFigure(slug!);
-
-  // Mutation for creating conversations
-  const createConversation = useCreateConversation();
-
-  const handleSubmit = async (message: { text: string }) => {
-    if (!message.text?.trim() || !figure) return;
-
-    try {
-      const newConversation = await createConversation.mutateAsync(figure.id);
-      // A new chat is empty: fill the cache so the first message goes out without two more requests.
-      queryClient.setQueryData(["conversations", newConversation.id], {
-        ...newConversation,
-        figures: figure,
-      });
-      queryClient.setQueryData(["conversations", newConversation.id, "messages"], []);
-      // Navigate to conversation page with initial message in router state
-      navigate(`/chats/${newConversation.id}`, {
-        replace: true,
-        state: { initialMessage: message.text },
-      });
-    } catch {
-      toast.error("Failed to start conversation. Please try again.");
+  const start = async (text: string) => {
+    if (!text.trim() || starting) return;
+    setStarting(true);
+    const person = figure ?? (await refetch()).data;
+    if (!person) {
+      setStarting(false);
+      toast.error("No connection to the server. Your message was not sent.");
+      return;
     }
-
-    setInput("");
+    createConversation.mutate(person, {
+      onError: () => setStarting(false),
+      onSuccess: ({ id }) =>
+        navigate(`/chats/${id}`, { replace: true, state: { initialMessage: text } }),
+    });
   };
 
-  if (figureLoading) {
+  if (!figure && !isJesus) {
+    if (!isError) return <Loader text="Loading..." />;
     return (
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        <div className="flex items-center justify-center h-64">
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
+      <main className="grid h-full place-content-center justify-items-center gap-4 p-4 text-center">
+        <p>This person did not load.</p>
+        <Button onClick={() => refetch()}>Try again</Button>
+        <Link to="/figures" className="text-primary underline underline-offset-4">
+          See everyone you can talk to
+        </Link>
       </main>
     );
   }
 
   return (
-    <main className="max-w-4xl mx-auto px-4 py-4 h-[calc(100vh)] flex flex-col">
-      <div className="fixed -right-[470px] top-[50%] object-contain opacity-60">
-        <img
-          src={figure?.avatar_url}
-          alt={`${figure?.display_name} avatar`}
-          className="object-top [mask-image:linear-gradient(to_left,black_0%,black_30%,black_70%,transparent_100%),linear-gradient(to_top,black_0%,black_30%,black_90%,transparent_100%)] [mask-composite:intersect]"
-        />
-      </div>
-      {/* Chat container */}
-      <ScrollArea ref={stickToBottomInstance.scrollRef} className="h-[calc(100%-120px)]">
-        <div ref={stickToBottomInstance.contentRef} className="flex flex-col gap-8 p-4 min-h-full">
-          <EmptyState figureName={figure?.display_name} onStarterClick={handleSubmit} />
+    <ChatLayout name={name} src={src} lit={starting}>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full flex-col justify-end gap-6 py-4 lg:justify-center">
+          <Window name={name} src={src} className="mx-auto w-44 lg:hidden" />
+          <h1 className="text-balance text-center font-display text-4xl font-extrabold tracking-tight lg:text-left lg:text-6xl">
+            {isJesus ? "What’s on your heart?" : `Talk to ${name}`}
+          </h1>
+          <div className="flex flex-wrap justify-center gap-2 lg:justify-start">
+            {(isJesus ? TO_JESUS : TO_OTHERS).map((line) => (
+              <button
+                key={line}
+                type="button"
+                onClick={() => start(line)}
+                disabled={starting}
+                className="rounded-2xl rounded-br-none bg-secondary px-4 py-2 text-left hover:bg-lemon hover:text-ink"
+              >
+                {line}
+              </button>
+            ))}
+          </div>
         </div>
-        {!stickToBottomInstance.isAtBottom && (
-          <button
-            className="absolute bottom-4 left-[50%] translate-x-[-50%] rounded-full bg-background border border-border hover:bg-accent hover:text-accent-foreground h-10 w-10 flex items-center justify-center"
-            onClick={() => stickToBottomInstance.scrollToBottom()}
-            type="button"
-            aria-label="Scroll to bottom"
-          >
-            <ArrowDownIcon className="size-4" />
-          </button>
-        )}
-      </ScrollArea>
+      </div>
 
-      {/* Input */}
-      <PromptInput onSubmit={handleSubmit} className="mt-auto">
-        <PromptInputBody>
-          <PromptInputTextarea
-            value={input}
-            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInput(e.target.value)}
-            placeholder={`Ask ${figure?.display_name || ""}...`}
-          />
-        </PromptInputBody>
-        <PromptInputFooter>
-          <PromptInputSubmit status="ready" disabled={!input.trim()} />
-        </PromptInputFooter>
-      </PromptInput>
-    </main>
+      <div className="space-y-2 pb-4 pt-2 lg:pb-10">
+        <PromptInput onSubmit={({ text }) => start(text)}>
+          <PromptInputBody>
+            <PromptInputTextarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder={`Write to ${name}`}
+              aria-label={`Write to ${name}`}
+              maxLength={4000}
+            />
+          </PromptInputBody>
+          <PromptInputFooter className="justify-end">
+            <PromptInputSubmit aria-label="Send" disabled={!input.trim() || starting} />
+          </PromptInputFooter>
+        </PromptInput>
+        <p className="text-center text-sm text-muted-foreground lg:text-left">
+          An AI answers. Check what it says against your Bible.{" "}
+          {!userLoading && !hasPreferences && (
+            <Link to="/profile" className="text-primary underline underline-offset-4">
+              Choose how it speaks to you
+            </Link>
+          )}
+        </p>
+      </div>
+    </ChatLayout>
   );
 }
