@@ -1,7 +1,9 @@
+import type { User } from "@christianai/shared/types/api/models";
 import { t } from "elysia";
 import type { AppType } from "../app";
 import { log } from "../libs/logger";
 import { streamAnswer } from "../libs/model";
+import { noteFields, noteForPrompt } from "../services/about-note";
 import { buildSystemPrompt } from "../services/prompt-builder";
 import { generateConversationTitle } from "../services/title-generator";
 import { createBibleTools, mayRemember, pastChats } from "../tools";
@@ -38,7 +40,7 @@ export const chats = (app: AppType) => {
           .eq("user_id", userId)
           .eq("is_deleted", false)
           .single(),
-        supabase.from("users").select("preferences").eq("id", userId).single(),
+        supabase.from("users").select(noteFields()).eq("id", userId).single<User>(),
         supabase
           .from("messages")
           .select("id, role, content")
@@ -109,7 +111,7 @@ export const chats = (app: AppType) => {
 
       // Build messages array for AI
       const messages = [
-        { role: "system" as const, content: systemPrompt + titles },
+        { role: "system" as const, content: systemPrompt + noteForPrompt(userData) + titles },
         ...history.map((msg) => ({
           role: msg.role as "user" | "assistant",
           content: msg.content,

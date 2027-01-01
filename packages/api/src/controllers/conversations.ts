@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { t } from "elysia";
 import type { AppType } from "../app";
+import { noNote } from "../services/about-note";
 import { sign, unpack } from "../services/first-chat";
 import { getFallbackTitle } from "../services/title-generator";
 
@@ -223,6 +224,15 @@ export const conversations = (app: AppType) => {
       };
     })
     .delete("/conversations/:id", async ({ supabase, userId, params }) => {
+      // The note can hold words of this chat. It goes first: if that fails, nothing is deleted.
+      // And once more after, for a note that was written from this chat in between.
+      const dropNote = async (attempt = 1): Promise<void> => {
+        const { error } = await supabase.from("users").update(noNote()).eq("id", userId);
+        if (error && attempt < 3) return dropNote(attempt + 1);
+        if (error) throw new Error(`Failed to delete the note: ${error.message}`);
+      };
+      await dropNote();
+
       const { data, error } = await supabase
         .from("conversations")
         .update({ is_deleted: true })
@@ -233,6 +243,7 @@ export const conversations = (app: AppType) => {
 
       if (error) throw new Error(`Failed to delete conversation: ${error.message}`);
       if (!data) throw new Error("Conversation not found");
+      await dropNote();
 
       return data;
     })
