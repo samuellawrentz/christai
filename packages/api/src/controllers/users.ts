@@ -1,4 +1,5 @@
 import type { AppType } from "../app";
+import { withoutNote } from "../services/about-note";
 
 export const users = (app: AppType) => {
   return app
@@ -48,7 +49,7 @@ export const users = (app: AppType) => {
       // Update user profile
       const { data: profile, error: profileError } = await supabase
         .from("users")
-        .update(body)
+        .update(withoutNote(body as Parameters<typeof withoutNote>[0]))
         .eq("id", authUser.user.id)
         .select()
         .single();

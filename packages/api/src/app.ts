@@ -3,6 +3,7 @@ import { cors } from "@elysiajs/cors";
 import { createClient } from "@supabase/supabase-js";
 import { logger } from "@tqman/nice-logger";
 import { Elysia, ElysiaCustomStatusResponse } from "elysia";
+import { aboutNote } from "./controllers/about-note";
 import { chats } from "./controllers/chats";
 import { conversations } from "./controllers/conversations";
 import { figures } from "./controllers/figures";
@@ -122,5 +123,6 @@ export const app = createApp()
   .use(openRoutes)
   .use(figures)
   .use(users)
+  .use(aboutNote)
   .use(conversations)
   .use(chats);

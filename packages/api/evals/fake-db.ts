@@ -16,6 +16,7 @@ function passes(row: Row, path: string, filter: string): boolean {
   const is = () => {
     if (name === "eq") return String(found) === wanted;
     if (name === "neq") return String(found) !== wanted;
+    if (name === "gt") return String(found) > wanted!;
     if (name === "is") return String(found ?? null) === wanted;
     if (name === "ilike") {
       const part = wanted!.replace(/^[*%]|[*%]$/g, "").toLowerCase();
@@ -65,6 +66,11 @@ export async function answerFromTables(tables: Tables, url: URL, init?: RequestI
     found.sort((a, b) => sign * String(a[by] ?? "").localeCompare(String(b[by] ?? "")));
   }
   found = found.slice(0, Number(limit ?? found.length));
+  if (init?.method === "PATCH") {
+    const change = JSON.parse(init.body as string);
+    for (const { id } of found) Object.assign(rows.find((row) => row.id === id)!, change);
+    found = found.map((row) => ({ ...row, ...change }));
+  }
   if (!isOne) return Response.json(found);
   if (found.length === 1) return Response.json(found[0]);
   return Response.json({ code: "PGRST116", message: "not one row", details: "" }, { status: 406 });
