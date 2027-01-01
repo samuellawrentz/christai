@@ -66,7 +66,7 @@ export function ProfilePage() {
           <>
             <p className="text-muted-foreground">
               {remembers
-                ? "An AI writes this short note from your messages, so that a new chat does not start from zero. It can make mistakes."
+                ? "An AI writes this short note from your messages, so that a new chat does not start from zero. It can make mistakes. If you turn memory off, the note is deleted."
                 : "Memory is off. A new chat uses nothing from earlier ones."}
             </p>
             {remembers && (
@@ -82,11 +82,9 @@ export function ProfilePage() {
               )}
               <Button
                 variant="outline"
-                onClick={() =>
-                  savePreference({ about_note: null, memory: remembers ? "off" : undefined })
-                }
+                onClick={() => savePreference({ memory: remembers ? "off" : undefined })}
               >
-                {remembers ? "Turn memory off and delete the note" : "Turn memory on"}
+                {remembers ? "Turn memory off" : "Turn memory on"}
               </Button>
             </div>
           </>

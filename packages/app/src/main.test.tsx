@@ -441,7 +441,7 @@ test("the note comes in the background, and can be deleted and switched off", as
   expect(screen.queryByText(newNote)).toBeNull();
   expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" });
 
-  tap("Turn memory off and delete the note");
+  tap("Turn memory off");
   await waitFor(() => expect(user.preferences).toMatchObject({ memory: "off" }));
   await screen.findByText(/Memory is off/);
   tap("Turn memory on");
