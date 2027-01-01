@@ -54,6 +54,7 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
   );
   const [problem, setProblem] = useState("");
   const [leaving, setLeaving] = useState(false);
+  const [clickNeeded, setClickNeeded] = useState(false);
   const checkBox = useRef<HTMLDivElement>(null);
   const check = useRef<ReturnType<typeof startCheck>>(null);
   const left = useRef(false);
@@ -85,14 +86,14 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
   const finished = !busy && messages.length >= FREE_ANSWERS * 2;
 
   useEffect(() => {
-    if (!checkBox.current) return;
+    if (!checkBox.current || chat.messages.length >= FREE_ANSWERS * 2) return;
     left.current = false;
-    check.current = startCheck(checkBox.current);
+    check.current = startCheck(checkBox.current, setClickNeeded);
     return () => {
       check.current?.stop();
       left.current = true;
     };
-  }, []);
+  }, [chat]);
 
   // `typed` is the person's own text when they pick a line instead. It stays in the field.
   const send = async (text: string, typed = "") => {
@@ -107,6 +108,9 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     if (left.current) return;
 
     const signed = chat.messages.at(-1)?.metadata;
+    // Not earlier: the check can show a box, which would push the answer up while it is being read.
+    if (signed && chat.messages.length >= FREE_ANSWERS * 2) check.current?.stop();
+    else check.current?.again();
     if (signed) return keepFirstChat(slug, { before: signed, draft: typed || undefined });
     // Without our signature the answer cannot come along after sign-in: the text goes back to the field.
     chat.messages = earlier;
@@ -162,7 +166,9 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
                 })}
                 {waiting && (
                   <p role="status" className="text-muted-foreground">
-                    {name} is answering
+                    {clickNeeded
+                      ? "Please tick the box below, then your message is sent."
+                      : `${name} is answering`}
                   </p>
                 )}
               </div>

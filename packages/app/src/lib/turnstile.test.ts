@@ -20,7 +20,7 @@ async function open() {
       remove() {},
     },
   } as unknown as typeof window;
-  const check = startCheck({} as HTMLElement);
+  const check = startCheck({} as HTMLElement, () => {});
   await Bun.sleep(0);
   return { check, widget, resets: () => resets };
 }
@@ -30,8 +30,10 @@ test("each message gets its own token", async () => {
   const first = check.token();
   widget.callback?.("one");
   expect(await first).toBe("one");
-  expect(resets()).toBe(1);
+  expect(resets()).toBe(0);
 
+  check.again();
+  expect(resets()).toBe(1);
   const second = check.token();
   widget.callback?.("two");
   expect(await second).toBe("two");
