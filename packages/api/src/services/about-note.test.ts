@@ -179,7 +179,6 @@ const justBefore = (wanted: string, run: () => unknown) => {
   before = async (request) => {
     if (request !== wanted) return;
     before = () => {};
-    await Bun.sleep(2); // Two saves in one millisecond would have the same version.
     return run();
   };
 };
@@ -215,6 +214,9 @@ test("a choice from an old copy does not take back a delete or a switch off", as
   await change({ preferences: { tone: "warm" } });
   expect(anna.preferences).toEqual({ tone: "warm", memory_from: anna.about_note_at });
 
+  await change({ preferences: { memory: "off" } });
+  await change({ preferences: { memory: "on" } });
+  expect(anna.preferences).not.toHaveProperty("memory", "on");
   justBefore("PATCH users", () => change({ preferences: { memory: "off" } }));
   await change({ preferences: { tone: "formal" } });
   expect(anna.preferences).toMatchObject({ memory: "off", tone: "formal" });

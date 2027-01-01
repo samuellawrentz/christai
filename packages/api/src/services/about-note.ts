@@ -51,7 +51,11 @@ ${JSON.stringify(user.about_note)}
 /** Every change of the note sets a new time, so what was read before that is not saved over it. */
 const sameNote = (at: string | null) => ["about_note_at", at ? "eq" : "is", at] as const;
 
-export const noNote = () => ({ about_note: null, about_note_at: new Date().toISOString() });
+/** With random microseconds, so that two changes in one millisecond differ. */
+const now = () =>
+  new Date().toISOString().replace("Z", `${Math.floor(100 + Math.random() * 900)}Z`);
+
+export const noNote = () => ({ about_note: null, about_note_at: now() });
 
 /**
  * Saves what the user changes. The note goes when they delete it, and when memory is off or the age
@@ -68,6 +72,8 @@ export async function saveUser(supabase: SupabaseClient, userId: string, change:
 
     const saved: UserPreferences = user.preferences ?? {};
     const preferences = { memory: saved.memory, ...(change.preferences ?? saved) };
+    // "on" is not kept: an old copy that holds it would undo a later switch off.
+    if (preferences.memory === "on") preferences.memory = undefined;
     const keeps = change.about_note !== null && mayRemember(saved) && mayRemember(preferences);
     const gone = noNote();
     const memory_from = keeps ? saved.memory_from : gone.about_note_at;
@@ -101,7 +107,7 @@ export async function refreshNote(
   if (!mayRemember(preferences)) return false;
 
   // Without a note everything is read again, but nothing from before the user deleted it.
-  const readAt = new Date().toISOString();
+  const readAt = now();
   const since = user.about_note === null ? preferences.memory_from : user.about_note_at;
   const { data: messages, error: readError } = await supabase
     .from("messages")
