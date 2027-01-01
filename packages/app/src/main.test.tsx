@@ -473,6 +473,8 @@ test("when a chat is deleted, its note goes and a new one is asked for", async (
   window.dispatchEvent(new Event("visibilitychange"));
   await new Promise((done) => setTimeout(done, 50));
   expect(noteAsked).toBe(1); // It failed, but that counts too.
+  expect(queryClient.getQueryState(["refresh-note", user.id])?.status).toBe("success");
+  expect(queryClient.isFetching({ queryKey: ["refresh-note"] })).toBe(0);
   newNote = undefined;
   noteFails = false;
 });
