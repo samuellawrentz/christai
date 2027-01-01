@@ -314,7 +314,15 @@ export const MessageResponse = memo(
   ({ className, children, ...props }: MessageResponseProps) => (
     <div className={cn("message-response size-full", className)} {...props}>
       {/* remend closes markdown that is still streaming in, so "**bo" shows as bold */}
-      <Markdown remarkPlugins={[remarkGfm]}>{remend(children)}</Markdown>
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          // A new tab keeps the chat, and a reply that is still coming, in place.
+          a: ({ node, ...link }) => <a {...link} target="_blank" rel="noopener noreferrer" />,
+        }}
+      >
+        {remend(children)}
+      </Markdown>
     </div>
   ),
   (prevProps, nextProps) => prevProps.children === nextProps.children

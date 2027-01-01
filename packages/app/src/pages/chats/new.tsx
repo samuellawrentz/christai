@@ -9,7 +9,7 @@ import {
   ScrollArea,
 } from "@christianai/ui";
 import { ArrowDownIcon, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useStickToBottom } from "use-stick-to-bottom";
@@ -22,6 +22,11 @@ export function NewConversationPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const [input, setInput] = useState("");
+
+  // The chat page sends the first message, so have it ready before the user submits.
+  useEffect(() => {
+    import("./[id]").catch(() => {});
+  }, []);
 
   // Create useStickToBottom instance connected to ScrollArea viewport
   const stickToBottomInstance = useStickToBottom();
