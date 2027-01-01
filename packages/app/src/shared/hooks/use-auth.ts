@@ -33,12 +33,14 @@ export const useAuthStore = create<AuthState>((set) => ({
     const { error } = await supabase.auth.signUp({
       email,
       password,
+      options: { emailRedirectTo: window.location.origin },
     });
     return { error };
   },
   signInWithGoogle: async () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
+      options: { redirectTo: window.location.origin },
     });
     return { error };
   },
