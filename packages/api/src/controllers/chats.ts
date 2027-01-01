@@ -13,6 +13,7 @@ const openrouter = createOpenRouter({
 
 const MODEL = "openai/gpt-oss-120b";
 const MESSAGE_HISTORY_LIMIT = 10;
+const MAX_STEPS = 3; // tool calls + final response
 
 export const chats = (app: AppType) => {
   return app.post(
@@ -27,36 +28,42 @@ export const chats = (app: AppType) => {
       });
 
       // RLS automatically filters by auth.uid()
-      const { data: conversation, error: convError } = await supabase
-        .from("conversations")
-        .select("id, figure_id, title")
-        .eq("id", conversationId)
-        .eq("is_deleted", false)
-        .single();
+      const [conversationResult, { data: userData }, historyResult] = await Promise.all([
+        supabase
+          .from("conversations")
+          .select("id, title, figures (slug, display_name, description, is_active)")
+          .eq("id", conversationId)
+          .eq("is_deleted", false)
+          .single(),
+        supabase.from("users").select("preferences").eq("id", userId).single(),
+        supabase
+          .from("messages")
+          .select("role, content")
+          .eq("conversation_id", conversationId)
+          .order("timestamp", { ascending: false })
+          .limit(MESSAGE_HISTORY_LIMIT),
+      ]);
 
+      const { data: conversation, error: convError } = conversationResult;
       if (convError || !conversation) {
         throw new Error("Conversation not found or access denied");
       }
 
-      // Fetch figure data
-      const { data: figure, error: figureError } = await supabase
-        .from("figures")
-        .select("id, slug, display_name, description")
-        .eq("id", conversation.figure_id)
-        .eq("is_active", true)
-        .single();
-
-      if (figureError || !figure) {
+      // conversations.figure_id -> figures (single object relation)
+      const figure = conversation.figures as unknown as {
+        slug: string;
+        display_name: string;
+        description: string | null;
+        is_active: boolean;
+      } | null;
+      if (!figure?.is_active) {
         throw new Error("Figure not found or inactive");
       }
 
-      // Fetch user preferences
-      const { data: userData } = await supabase
-        .from("users")
-        .select("preferences")
-        .eq("id", userId)
-        .single();
-
+      if (historyResult.error) {
+        throw new Error(`Failed to load messages: ${historyResult.error.message}`);
+      }
+      const history = historyResult.data.reverse();
       const userPreferences = userData?.preferences || {};
 
       // Create Bible tools with user's preferred translation
@@ -70,40 +77,27 @@ export const chats = (app: AppType) => {
         userPreferences,
       );
 
-      // Fetch conversation history
-      const { data: history } = await supabase
-        .from("messages")
-        .select("role, content")
-        .eq("conversation_id", conversationId)
-        .order("timestamp", { ascending: true })
-        .limit(MESSAGE_HISTORY_LIMIT);
-
-      // Save user message to database (trigger auto-updates conversation metadata)
+      // Save user message to database (trigger auto-updates conversation metadata).
+      // Promise.resolve sends it now, so it runs while the model starts.
       // .select().single() ensures RLS-blocked inserts surface as errors
-      const { error: userMsgError } = await supabase
-        .from("messages")
-        .insert({
-          conversation_id: conversationId,
-          user_id: userId,
-          role: "user",
-          content: message,
-          timestamp: new Date().toISOString(),
-        })
-        .select()
-        .single();
-
-      if (userMsgError) {
-        log.chat.error("Failed to save user message", {
-          conversationId,
-          error: userMsgError.message,
-        });
-        throw new Error("Failed to save message");
-      }
+      const savingUserMessage = Promise.resolve(
+        supabase
+          .from("messages")
+          .insert({
+            conversation_id: conversationId,
+            user_id: userId,
+            role: "user",
+            content: message,
+            timestamp: new Date().toISOString(),
+          })
+          .select()
+          .single(),
+      );
 
       // Build messages array for AI
       const messages = [
         { role: "system" as const, content: systemPrompt },
-        ...(history || []).map((msg) => ({
+        ...history.map((msg) => ({
           role: msg.role as "user" | "assistant",
           content: msg.content,
         })),
@@ -112,16 +106,24 @@ export const chats = (app: AppType) => {
 
       log.chat.debug("Streaming AI response", {
         model: MODEL,
-        historyLength: history?.length || 0,
+        historyLength: history.length,
         figure: figure.slug,
       });
 
       // Stream AI response
+      const abort = new AbortController();
       const result = streamText({
-        model: openrouter.chat(MODEL),
+        abortSignal: abort.signal,
+        model: openrouter.chat(MODEL, {
+          reasoning: { effort: "low" },
+          provider: { sort: "latency" },
+        }),
         messages,
         tools: bibleTools,
-        stopWhen: stepCountIs(3), // Allow up to 3 steps (tool calls + final response)
+        stopWhen: stepCountIs(MAX_STEPS),
+        // Without this the model can spend every step on tools and the reply stays empty.
+        prepareStep: ({ stepNumber }) =>
+          stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : undefined,
         temperature: 0.8,
         maxOutputTokens: 1000,
         onStepFinish({ toolCalls, toolResults }) {
@@ -140,7 +142,12 @@ export const chats = (app: AppType) => {
             });
           }
         },
-        async onFinish({ text, usage, steps }) {
+        async onFinish({ text, usage, steps, finishReason }) {
+          if (!text.trim()) {
+            log.chat.error("Model returned no text", { conversationId, finishReason });
+            return;
+          }
+
           const durationMs = Date.now() - startTime;
           const toolCallCount = steps.filter((s) => s.toolCalls && s.toolCalls.length > 0).length;
 
@@ -189,8 +196,8 @@ export const chats = (app: AppType) => {
 
           await saveAssistantMessage();
 
-          // Generate title only for first exchange (no history exists)
-          if (!conversation.title && (!history || history.length === 0)) {
+          // Generate title only for the first answered exchange
+          if (!conversation.title && !history.some((m) => m.role === "assistant")) {
             try {
               const title = await generateConversationTitle(message, text);
               await supabase.from("conversations").update({ title }).eq("id", conversationId);
@@ -201,6 +208,16 @@ export const chats = (app: AppType) => {
           }
         },
       });
+
+      const { error: userMsgError } = await savingUserMessage;
+      if (userMsgError) {
+        abort.abort();
+        log.chat.error("Failed to save user message", {
+          conversationId,
+          error: userMsgError.message,
+        });
+        throw new Error("Failed to save message");
+      }
 
       return result.toUIMessageStreamResponse({ sendReasoning: false });
     },
