@@ -5,20 +5,23 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePreferences } from "@/hooks/use-preferences";
 
-/** Holds the id of the account that saw the question: it comes only once. */
-const KEY = "asked-tone";
-
 export function AskTone() {
-  const { user, savePreference } = usePreferences();
-  const [seenBy] = useState(() => localStorage.getItem(KEY));
+  const { user } = usePreferences();
+  return user && <Question key={user.id} seenKey={`asked-tone:${user.id}`} />;
+}
+
+/** Each account sees it once in this browser. */
+function Question({ seenKey }: { seenKey: string }) {
+  const { preferences, savePreference } = usePreferences();
+  const [seen] = useState(() => !!localStorage.getItem(seenKey));
   const [closed, setClosed] = useState(false);
   const [chosen, setChosen] = useState(false);
-  const tone = user?.preferences?.tone;
-  const ask = !!user && !tone && seenBy !== user.id && !closed;
+  const { tone } = preferences;
+  const ask = !tone && !seen && !closed;
 
   useEffect(() => {
-    if (ask) localStorage.setItem(KEY, user.id);
-  }, [ask, user?.id]);
+    if (ask) localStorage.setItem(seenKey, "yes");
+  }, [ask, seenKey]);
 
   if (chosen && tone)
     return (

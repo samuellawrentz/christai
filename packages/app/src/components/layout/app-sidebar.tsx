@@ -23,17 +23,17 @@ import { Link, useLocation } from "react-router-dom";
 import { Brand } from "@/components/layout/brand";
 import { useConversations } from "@/hooks/use-conversations";
 import { useMusic } from "@/hooks/use-music";
+import { usePreferences } from "@/hooks/use-preferences";
 import { useTheme } from "@/hooks/use-theme";
-import { useUser } from "@/hooks/use-user";
 import { useAuth } from "@/shared/hooks/use-auth";
 import { groupConversationsByDate } from "@/utils/chat-utils";
 
 export function AppSidebar() {
   const { signOut } = useAuth();
-  const { user } = useUser();
+  const { user, preferences, savePreference } = usePreferences();
   const location = useLocation();
   const { data: conversations = [] } = useConversations();
-  const { resolvedTheme, setTheme } = useTheme(user?.preferences);
+  const { resolvedTheme, setTheme } = useTheme(preferences);
 
   const { on: musicOn, setOn: setMusicOn } = useMusic();
 
@@ -113,7 +113,11 @@ export function AppSidebar() {
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              onClick={() => {
+                const theme = resolvedTheme === "dark" ? "light" : "dark";
+                setTheme(theme);
+                if (user) savePreference({ theme });
+              }}
               className="w-full"
             >
               {resolvedTheme === "dark" ? (

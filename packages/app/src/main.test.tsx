@@ -28,7 +28,7 @@ let cookies: string | undefined;
 let saved: object[] = [];
 let savedOld: object[] = [];
 let messagesFail = false;
-let preferencesFail = false;
+let preferencesFail = 0;
 let messagesWait: Promise<void> | undefined;
 let modelSends: (...events: object[]) => void;
 let connectionEnds: () => void;
@@ -42,7 +42,7 @@ async function answer(path: string, init?: RequestInit) {
   }
   if (path === "/auth/v1/logout") return new Response(null, { status: 204 });
   if (path === "/users/me" && init?.method === "PATCH") {
-    if (preferencesFail) return Response.json({ message: "down" }, { status: 500 });
+    if (preferencesFail-- > 0) return Response.json({ message: "down" }, { status: 500 });
     // Like the database: what comes in takes the place of all that was there.
     Object.assign(user, JSON.parse(init.body as string));
   }
@@ -344,7 +344,7 @@ const answeredTimes = (times: number) => {
 };
 
 test("after the third answer one tap sets the tone, and keeps the other choices", async () => {
-  localStorage.removeItem("asked-tone");
+  localStorage.removeItem("asked-tone:new");
   user.preferences = { theme: "dark" };
   await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
   await answeredTimes(2);
@@ -359,39 +359,70 @@ test("after the third answer one tap sets the tone, and keeps the other choices"
   await waitFor(() => expect(user.preferences).toEqual({ theme: "dark", tone: "warm" }));
 });
 
-test("someone who does not answer the question is not asked again", async () => {
-  localStorage.removeItem("asked-tone");
-  user.preferences = null;
-  visit("/figures");
-  await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
-  visit("/chats/old");
+test("each account is asked only once, also when another account comes in between", async () => {
+  const openAs = async (id: string) => {
+    visit("/figures");
+    await waitFor(() => expect(screen.queryByText("Answer 2")).toBeNull());
+    Object.assign(user, { id, preferences: null });
+    await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
+    visit("/chats/old");
+    await screen.findByText("Answer 2");
+  };
+  localStorage.removeItem("asked-tone:new");
+  await openAs("new");
   await screen.findByText(QUESTION);
-  visit("/figures");
-  await waitFor(() => expect(screen.queryByText("Answer 2")).toBeNull());
-  visit("/chats/old");
-  await screen.findByText("Answer 2");
+  await openAs("other");
+  await screen.findByText(QUESTION);
+  await openAs("new");
   expect(screen.queryByText(QUESTION)).toBeNull();
 });
 
+const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const isOn = (name: string) =>
+  screen.getByRole("button", { name }).getAttribute("aria-pressed") === "true";
+
 test("on the preferences page each tap saves, and a second tap takes it back", async () => {
-  const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-  const isOn = (name: string) =>
-    screen.getByRole("button", { name }).getAttribute("aria-pressed") === "true";
   visit("/profile");
   await screen.findByRole("heading", { name: "Preferences" });
   tap("Formal");
   tap("Child (simpler language)");
   await waitFor(() => expect(user.preferences).toEqual({ tone: "formal", age_group: "child" }));
 
+  await waitFor(() => expect(isOn("Formal")).toBe(true));
   tap("Formal");
   await waitFor(() => expect(user.preferences).toEqual({ age_group: "child" }));
+});
 
-  preferencesFail = true;
+test("a choice that was not saved goes back, and does not touch the next one", async () => {
+  preferencesFail = 1;
   tap("Warm");
+  tap("Everyday");
   await screen.findByText("Your choice was not saved. Try again.");
-  expect(isOn("Warm")).toBe(false);
-  expect(isOn("Child (simpler language)")).toBe(true);
-  preferencesFail = false;
+  await waitFor(() =>
+    expect(user.preferences).toEqual({ age_group: "child", tone: "conversational" }),
+  );
+
+  preferencesFail = 2;
+  tap("Warm");
+  tap("Formal");
+  await waitFor(() => expect(preferencesFail).toBe(0));
+  await waitFor(() => expect(isOn("Everyday")).toBe(true));
+  expect(isOn("Warm") || isOn("Formal")).toBe(false);
+});
+
+test("the switch in the menu and the preferences page agree on light and dark", async () => {
+  const isDark = () => document.documentElement.classList.contains("dark");
+  tap("Light");
+  await waitFor(() => expect(user.preferences).toMatchObject({ theme: "light" }));
+  expect(isDark()).toBe(false);
+
+  visit("/figures");
+  fireEvent.click(await screen.findByRole("button", { name: "Dark colours" }));
+  await waitFor(() => expect(user.preferences).toMatchObject({ theme: "dark" }));
+  visit("/profile");
+  await screen.findByRole("heading", { name: "Preferences" });
+  expect(isDark()).toBe(true);
+  expect(isOn("Dark")).toBe(true);
 });
 
 test("sign-out clears the chats from memory", async () => {
