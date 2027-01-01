@@ -116,7 +116,7 @@ test("no note for a child, with memory off, or when the note is switched off", a
     expect(anna).toMatchObject({ about_note: null, preferences, first_name: "Anna" });
     await refresh();
     // What they wrote in that time stays out also later.
-    await change({ preferences: {} });
+    await change({ preferences: { memory: "on" } });
     await refresh();
   }
   anna.preferences = {};
@@ -166,6 +166,14 @@ test("a note that is being written is not saved after a delete or a switch off",
   expect(toModel).toHaveLength(3);
 });
 
+test("a chat is not deleted when its note cannot be", async () => {
+  before = (request) => {
+    if (request === "PATCH users") throw new TypeError("network");
+  };
+  await call("DELETE", `/conversations/${OPEN_CHAT}`);
+  expect(tables.conversations![0]!.is_deleted).toBe(false);
+});
+
 /** Runs it once, just before the API sends this request to the database. */
 const justBefore = (wanted: string, run: () => unknown) => {
   before = (request) => {
@@ -202,8 +210,8 @@ test("a choice from an old copy does not take back a delete or a switch off", as
   expect(anna.preferences).toEqual({ tone: "warm", memory_from: anna.about_note_at });
 
   justBefore("PATCH users", () => change({ preferences: { memory: "off" } }));
-  await change({ about_note: null });
-  expect(anna.preferences).toMatchObject({ memory: "off" });
+  await change({ preferences: { tone: "formal" } });
+  expect(anna.preferences).toMatchObject({ memory: "off", tone: "formal" });
 });
 
 test("the chat knows the note, but not for a child, with memory off or switched off", async () => {

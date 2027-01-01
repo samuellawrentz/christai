@@ -67,7 +67,7 @@ export async function saveUser(supabase: SupabaseClient, userId: string, change:
     if (error) throw new Error(`Failed to load user profile: ${error.message}`);
 
     const saved: UserPreferences = user.preferences ?? {};
-    const preferences = change.preferences ?? saved;
+    const preferences = { memory: saved.memory, ...(change.preferences ?? saved) };
     const keeps = change.about_note !== null && mayRemember(saved) && mayRemember(preferences);
     const gone = noNote();
     const memory_from = keeps ? saved.memory_from : gone.about_note_at;
@@ -79,7 +79,7 @@ export async function saveUser(supabase: SupabaseClient, userId: string, change:
       .select();
     if (saveError) throw new Error(`Failed to update user profile: ${saveError.message}`);
     if (profiles[0]) return profiles[0];
-    // The note changed in between: an old copy must not bring back what was deleted or switched off.
+    // The note changed in between: read again, so that an old copy does not bring it back.
   }
   throw new Error("Failed to update user profile: it changed at the same time");
 }
