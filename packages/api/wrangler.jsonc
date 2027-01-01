@@ -12,6 +12,9 @@
       { "name": "COUNTER", "class_name": "VisitorCounter", "script_name": "christianai-counter" }
     ]
   },
+  // The daily check mails a problem to the secret ALERT_EMAIL, a confirmed address in Email Routing.
+  "triggers": { "crons": ["30 3 * * *"] },
+  "send_email": [{ "name": "EMAIL" }],
   "observability": { "enabled": true },
   // prompt-builder.ts reads these with node:fs; on Workers they are served from /bundle.
   "base_dir": ".",
