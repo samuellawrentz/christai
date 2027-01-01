@@ -26,11 +26,14 @@ const cut = (text: string, words: string[]) => {
   return `${start ? "..." : ""}${part}${start + MAX_LENGTH < text.length ? "..." : ""}`;
 };
 
+const COMMON =
+  /^(a|i|an|am|as|at|be|by|do|go|he|if|in|is|it|me|my|no|of|on|or|so|to|up|us|we|all|and|any|are|but|can|did|for|get|got|had|has|her|him|his|how|its|not|our|out|she|the|was|who|why|you|what|when|with|have|that|this)$/i;
+
 /** Only letters and digits: the words go into a filter, where a comma or a bracket has a meaning. */
 const searchWords = (input: string) => {
   const words = input.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
-  // "is" or "her" is in almost every message.
-  const rare = words.filter((word) => !/^[a-z]{1,3}$/i.test(word));
+  // These are in almost every message. Short words like "job", "mom" or "sin" are not.
+  const rare = words.filter((word) => !COMMON.test(word));
   return (rare.length ? rare : words).slice(0, MAX_WORDS);
 };
 
@@ -57,7 +60,7 @@ export function pastChats(supabase: SupabaseClient, userId: string, openChatId: 
     const list = data.map(({ title, created_at, last_message_at, figures }) => {
       const figure = figures as unknown as Chat["figures"];
       const who = figure ? `, with ${figure.display_name}` : "";
-      return `- ${day(last_message_at ?? created_at)}${who}: ${title?.replace(/\s+/g, " ").slice(0, 100) ?? "no title"}`;
+      return `- ${day(last_message_at ?? created_at)}${who}: ${title?.replace(/\s+/g, " ").slice(0, 100).toWellFormed() ?? "no title"}`;
     });
     return `
 
