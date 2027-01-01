@@ -13,20 +13,22 @@ const chunk = (content: string, finish_reason: string | null = null) =>
   `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason }] })}\n\n`;
 
 function answerFrom(
-  pieces: Uint8Array[],
+  pieces: Uint8Array[] | ReadableStream,
   onFinish = async (_: { text: string }) => {},
   abort = new AbortController(),
 ) {
   globalThis.fetch = (async (_: string, init: RequestInit) =>
     new Response(
-      new ReadableStream({
-        type: "bytes",
-        start(out: ReadableByteStreamController) {
-          for (const piece of pieces) out.enqueue(piece.slice());
-          if (pieces.length) out.close();
-          else init.signal!.addEventListener("abort", () => out.error(init.signal!.reason));
-        },
-      } as object),
+      pieces instanceof ReadableStream
+        ? pieces
+        : new ReadableStream({
+            type: "bytes",
+            start(out: ReadableByteStreamController) {
+              for (const piece of pieces) out.enqueue(piece.slice());
+              if (pieces.length) out.close();
+              else init.signal!.addEventListener("abort", () => out.error(init.signal!.reason));
+            },
+          } as object),
     )) as unknown as typeof fetch;
   return streamAnswer({
     request: { model: "m", messages: [], max_tokens: 1, temperature: 0 },
@@ -110,6 +112,20 @@ test("an answer that breaks off shows its words and an error, and is not finishe
     expect(errors.pop()).toBe(error);
     expect(finished).toBe(false);
   }
+});
+
+test("words that wait to be sent are shown when the connection breaks", async () => {
+  const pieces = [chunk("Half"), chunk(" an"), chunk(" answer") + 'data: {"cho'];
+  const body = new ReadableStream({
+    pull(out) {
+      const piece = pieces.shift();
+      if (piece) out.enqueue(new TextEncoder().encode(piece));
+      else out.error(new Error("connection lost"));
+    },
+  });
+  const shown = (await answerFrom(body).text()).matchAll(/"delta":"([^"]*)"/g);
+  expect(Array.from(shown, ([, words]) => words).join("")).toBe("Half an answer");
+  expect(errors).toEqual(["Error: connection lost"]);
 });
 
 test("a reader of a stopped answer does not wait forever", async () => {
