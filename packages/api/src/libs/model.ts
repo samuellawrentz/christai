@@ -89,16 +89,17 @@ async function* readPieces(body: ReadableStream<Uint8Array>, hasWords: () => boo
   }
 }
 
-function isJson(text: string) {
+function isJsonObject(text: string) {
   try {
-    return !!JSON.parse(text);
+    const value = JSON.parse(text);
+    return typeof value === "object" && !!value && !Array.isArray(value);
   } catch {
     return false;
   }
 }
 
 /** Reads one model answer. Words go to `onText` in groups, because each event costs CPU time. */
-async function readStep(res: Response, onText: (words: string) => void) {
+async function readAnswer(res: Response, onText: (words: string) => void) {
   const decoder = new TextDecoder();
   const calls: ToolCall[] = [];
   let text = "";
@@ -135,7 +136,12 @@ async function readStep(res: Response, onText: (words: string) => void) {
     rest += decoder.decode(bytes, { stream: true });
     const lines = rest.split("\n");
     rest = lines.pop() ?? "";
-    lines.forEach(read);
+    try {
+      lines.forEach(read);
+    } catch (error) {
+      send(); // The words before the error are still worth showing.
+      throw error;
+    }
     if (Date.now() - sentAt >= SEND_EVERY_MS) send();
   }
   read(rest);
@@ -143,7 +149,7 @@ async function readStep(res: Response, onText: (words: string) => void) {
   if (!finished) throw new Error("Model answer was cut off");
   for (const { function: fn } of calls.filter(Boolean)) {
     // Arguments go back to the model in the next step, and a host refuses broken ones.
-    if (!isJson(fn.arguments)) fn.arguments = "{}";
+    if (!isJsonObject(fn.arguments)) fn.arguments = "{}";
   }
   return { text, calls: calls.filter(Boolean), tokens };
 }
@@ -200,7 +206,7 @@ export function streamAnswer(options: {
       );
       // The app shows that it waits until "text-start", so that goes out with the first words.
       let started = false;
-      const step = await readStep(res, (delta) => {
+      const step = await readAnswer(res, (delta) => {
         if (!started) send({ type: "text-start", id });
         started = true;
         send({ type: "text-delta", id, delta });
