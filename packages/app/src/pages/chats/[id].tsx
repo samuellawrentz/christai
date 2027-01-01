@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { AskTone } from "@/components/ask-tone";
 import { Window } from "@/components/window";
 import {
   useConversation,
@@ -196,6 +197,7 @@ function ConversationCore({
   const lastMessage = messages.at(-1);
   const answered = lastMessage?.role === "assistant" && !!textOf(lastMessage).trim();
   const waiting = busy && !answered;
+  const answers = messages.filter((m) => m.role === "assistant" && textOf(m).trim()).length;
   const noAnswer = !busy && !!lastMessage && (status === "error" || !answered);
 
   // Sync messages imperatively when data changes — useChat's messages prop is initialization-only
@@ -402,6 +404,7 @@ function ConversationCore({
 
       {/* Input */}
       <div className="pb-4 pt-2">
+        {status === "ready" && answered && answers >= 3 && <AskTone />}
         <PromptInput onSubmit={handleSubmit}>
           <PromptInputBody>
             <PromptInputTextarea

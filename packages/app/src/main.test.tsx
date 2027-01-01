@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { User } from "@supabase/supabase-js";
 
-const user = { id: "new", email: "new@example.com", preferences: null };
+const user = { id: "new", email: "new@example.com", preferences: null as object | null };
 const jesus = { id: 1, slug: "jesus", display_name: "Jesus Christ", is_active: true };
 const chat = {
   id: "3f0c1b52-7c0e-4f6e-9a55-0d6b6a1c9e11",
@@ -26,7 +26,9 @@ let refusal = "";
 let told: string[] = [];
 let cookies: string | undefined;
 let saved: object[] = [];
+let savedOld: object[] = [];
 let messagesFail = false;
+let preferencesFail = false;
 let messagesWait: Promise<void> | undefined;
 let modelSends: (...events: object[]) => void;
 let connectionEnds: () => void;
@@ -39,6 +41,11 @@ async function answer(path: string, init?: RequestInit) {
     return new Response("music");
   }
   if (path === "/auth/v1/logout") return new Response(null, { status: 204 });
+  if (path === "/users/me" && init?.method === "PATCH") {
+    if (preferencesFail) return Response.json({ message: "down" }, { status: 500 });
+    // Like the database: what comes in takes the place of all that was there.
+    Object.assign(user, JSON.parse(init.body as string));
+  }
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
   if (path === "/figures/jesus") return Response.json({ data: jesus });
@@ -57,7 +64,7 @@ async function answer(path: string, init?: RequestInit) {
     await messagesWait;
     return messagesFail
       ? Response.json({ message: "gone" }, { status: 404 })
-      : Response.json({ data: path.includes(chat.id) ? saved : [] });
+      : Response.json({ data: path.includes(chat.id) ? saved : savedOld });
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
@@ -142,8 +149,8 @@ test("a new account can write to Jesus at once, without questions first", async 
   await import("./main");
 
   await screen.findByRole("heading", { name: "What’s on your heart?" });
-  // This link shows only after the app knows that the account has no preferences.
-  await screen.findByRole("link", { name: "Choose how it speaks to you" });
+  await waitFor(() => expect(queryClient.getQueryData<User>(["user", "me"])?.id).toBe("new"));
+  expect(screen.queryByText(/speaks? to you/)).toBeNull();
   expect(screen.queryAllByRole("dialog").length).toBe(0);
 
   fireEvent.click(screen.getByRole("button", { name: "I feel alone." }));
@@ -325,6 +332,66 @@ test("the music plays until the user turns it off, and the app remembers that", 
   fireEvent.click(screen.getAllByRole("button", { name: "Turn music on" })[0] as HTMLElement);
   fireEvent.click(document.body);
   await waitFor(() => expect(music).toBe("playing"));
+});
+
+const QUESTION = "How should I speak to you?";
+const answeredTimes = (times: number) => {
+  savedOld = Array.from({ length: times }, (_, i) => [
+    { id: `q${i}`, role: "user", content: `Question ${i}` },
+    { id: `a${i}`, role: "assistant", content: `Answer ${i}` },
+  ]).flat();
+  return queryClient.invalidateQueries({ queryKey: ["conversations", "old"] });
+};
+
+test("after the third answer one tap sets the tone, and keeps the other choices", async () => {
+  localStorage.removeItem("asked-tone");
+  user.preferences = { theme: "dark" };
+  await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
+  await answeredTimes(2);
+  visit("/chats/old");
+  await screen.findByText("Answer 1");
+  expect(screen.queryByText(QUESTION)).toBeNull();
+
+  await answeredTimes(3);
+  await screen.findByText(QUESTION);
+  fireEvent.click(screen.getByRole("button", { name: "Warm" }));
+  await screen.findByText(/Saved for all your chats/);
+  await waitFor(() => expect(user.preferences).toEqual({ theme: "dark", tone: "warm" }));
+});
+
+test("someone who does not answer the question is not asked again", async () => {
+  localStorage.removeItem("asked-tone");
+  user.preferences = null;
+  visit("/figures");
+  await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
+  visit("/chats/old");
+  await screen.findByText(QUESTION);
+  visit("/figures");
+  await waitFor(() => expect(screen.queryByText("Answer 2")).toBeNull());
+  visit("/chats/old");
+  await screen.findByText("Answer 2");
+  expect(screen.queryByText(QUESTION)).toBeNull();
+});
+
+test("on the preferences page each tap saves, and a second tap takes it back", async () => {
+  const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const isOn = (name: string) =>
+    screen.getByRole("button", { name }).getAttribute("aria-pressed") === "true";
+  visit("/profile");
+  await screen.findByRole("heading", { name: "Preferences" });
+  tap("Formal");
+  tap("Child (simpler language)");
+  await waitFor(() => expect(user.preferences).toEqual({ tone: "formal", age_group: "child" }));
+
+  tap("Formal");
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "child" }));
+
+  preferencesFail = true;
+  tap("Warm");
+  await screen.findByText("Your choice was not saved. Try again.");
+  expect(isOn("Warm")).toBe(false);
+  expect(isOn("Child (simpler language)")).toBe(true);
+  preferencesFail = false;
 });
 
 test("sign-out clears the chats from memory", async () => {

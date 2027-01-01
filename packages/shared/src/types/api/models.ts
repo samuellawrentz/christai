@@ -1,7 +1,6 @@
 import type { APIResponse } from "./response";
 
 export type UserPreferences = {
-  pronouns?: "he/him" | "she/her" | "they/them";
   age_group?: "child" | "teen" | "adult" | "senior";
   tone?: "formal" | "conversational" | "warm";
   // Only KJV is offered. The others are still in saved preferences and count as not set.

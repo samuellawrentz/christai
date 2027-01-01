@@ -1,9 +1,4 @@
 export const PREFERENCE_OPTIONS = {
-  pronouns: [
-    { value: "he/him", label: "He/Him" },
-    { value: "she/her", label: "She/Her" },
-    { value: "they/them", label: "They/Them" },
-  ] as const,
   age_group: [
     { value: "child", label: "Child (simpler language)" },
     { value: "teen", label: "Teenager (relatable examples)" },
@@ -11,9 +6,9 @@ export const PREFERENCE_OPTIONS = {
     { value: "senior", label: "Senior (thoughtful approach)" },
   ] as const,
   tone: [
-    { value: "formal", label: "Formal & Reverent" },
-    { value: "conversational", label: "Conversational & Approachable" },
-    { value: "warm", label: "Warm & Nurturing" },
+    { value: "warm", label: "Warm" },
+    { value: "conversational", label: "Everyday" },
+    { value: "formal", label: "Formal" },
   ] as const,
   bible_translation: [{ value: "KJV", label: "KJV (King James Version)" }] as const,
   theme: [
@@ -25,4 +20,3 @@ export const PREFERENCE_OPTIONS = {
 
 export type PreferenceOption = typeof PREFERENCE_OPTIONS;
 export type PreferenceKey = keyof PreferenceOption;
-export type PreferenceOptionItem = (typeof PREFERENCE_OPTIONS)[PreferenceKey][number];
