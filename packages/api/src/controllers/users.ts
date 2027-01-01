@@ -1,5 +1,5 @@
 import type { AppType } from "../app";
-import { withoutNote } from "../services/about-note";
+import { withNoteRules } from "../services/about-note";
 
 export const users = (app: AppType) => {
   return app
@@ -47,9 +47,10 @@ export const users = (app: AppType) => {
       }
 
       // Update user profile
+      const change = await withNoteRules(supabase, authUser.user.id, body as object);
       const { data: profile, error: profileError } = await supabase
         .from("users")
-        .update(withoutNote(body as Parameters<typeof withoutNote>[0]))
+        .update(change)
         .eq("id", authUser.user.id)
         .select()
         .single();
