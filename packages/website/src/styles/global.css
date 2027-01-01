@@ -442,6 +442,7 @@ summary:focus-visible {
 .editorial-prose a { color: var(--color-blue); text-decoration: underline; text-underline-offset: 0.2em; }
 .editorial-prose strong { color: var(--color-ink); }
 
+.editorial-toc h2 { margin-bottom: 1rem; font-size: var(--step-1); font-weight: 700; }
 .editorial-toc ol { padding-left: 1.5rem; list-style: decimal; columns: 2 15rem; column-gap: 2.5rem; }
 .editorial-toc li { margin-bottom: 0.4rem; }
 .editorial-toc a:hover { text-decoration: underline; }
