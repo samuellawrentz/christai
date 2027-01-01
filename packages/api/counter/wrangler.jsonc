@@ -1,0 +1,11 @@
+{
+  // Counts the messages that visitors send before sign-in. Only christianai-api calls it.
+  // It is its own Worker because Cloudflare makes no preview URLs for a Worker with a Durable Object.
+  "name": "christianai-counter",
+  "main": "counter.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "VisitorCounter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["VisitorCounter"] }]
+}
