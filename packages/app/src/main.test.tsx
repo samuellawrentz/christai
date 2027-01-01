@@ -26,6 +26,7 @@ let refusal = "";
 let told: string[] = [];
 let cookies: string | undefined;
 let saved: object[] = [];
+let savedOld: object[] = [];
 let messagesFail = false;
 let preferencesFail = 0;
 let messagesWait: Promise<void> | undefined;
@@ -63,7 +64,7 @@ async function answer(path: string, init?: RequestInit) {
     await messagesWait;
     return messagesFail
       ? Response.json({ message: "gone" }, { status: 404 })
-      : Response.json({ data: path.includes(chat.id) ? saved : [] });
+      : Response.json({ data: path.includes(chat.id) ? saved : savedOld });
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
@@ -331,6 +332,55 @@ test("the music plays until the user turns it off, and the app remembers that", 
   fireEvent.click(screen.getAllByRole("button", { name: "Turn music on" })[0] as HTMLElement);
   fireEvent.click(document.body);
   await waitFor(() => expect(music).toBe("playing"));
+});
+
+const QUESTION = "How should I speak to you?";
+const answeredTimes = (times: number) => {
+  savedOld = Array.from({ length: times }, (_, i) => [
+    { id: `q${i}`, role: "user", content: `Question ${i}` },
+    { id: `a${i}`, role: "assistant", content: `Answer ${i}` },
+  ]).flat();
+  return queryClient.invalidateQueries({ queryKey: ["conversations", "old"] });
+};
+
+test("after the third answer one tap sets the tone, and keeps the other choices", async () => {
+  localStorage.removeItem("asked-tone:new");
+  user.preferences = { theme: "dark" };
+  await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
+  await answeredTimes(2);
+  visit("/chats/old");
+  await screen.findByText("Answer 1");
+  expect(screen.queryByText(QUESTION)).toBeNull();
+
+  await answeredTimes(3);
+  await screen.findByText(QUESTION);
+  preferencesFail = 1;
+  fireEvent.click(screen.getByRole("button", { name: "Warm" }));
+  await screen.findByText(/Saving for all your chats/);
+  await screen.findByText(QUESTION);
+  fireEvent.click(screen.getByRole("button", { name: "Warm" }));
+  await screen.findByText(/Saved for all your chats/);
+  await waitFor(() => expect(user.preferences).toEqual({ theme: "dark", tone: "warm" }));
+});
+
+test("each account is asked only once, also when another account comes in between", async () => {
+  const openAs = async (id: string) => {
+    visit("/figures");
+    await waitFor(() => expect(screen.queryByText("Answer 2")).toBeNull());
+    Object.assign(user, { id, preferences: null });
+    await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
+    visit("/chats/old");
+    await screen.findByText("Answer 2");
+  };
+  localStorage.removeItem("asked-tone:new");
+  await openAs("new");
+  await screen.findByText(QUESTION);
+  await openAs("other");
+  await screen.findByText(QUESTION);
+  fireEvent.click(screen.getByRole("button", { name: "Close the question" }));
+  expect(screen.queryByText(QUESTION)).toBeNull();
+  await openAs("new");
+  expect(screen.queryByText(QUESTION)).toBeNull();
 });
 
 const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
