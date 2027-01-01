@@ -43,11 +43,18 @@ export function useMusicPlayer() {
 
     // Browsers allow sound only after a tap or a key.
     const start = () => {
+      if (document.hidden) return;
       if (!context) {
-        context = new AudioContext();
-        play(context).catch((error) => console.warn("The music did not start", error));
+        const fresh = new AudioContext();
+        context = fresh;
+        play(fresh).catch((error) => {
+          console.warn("The music did not start, the next tap tries again", error);
+          if (context !== fresh) return;
+          context = undefined;
+          fresh.close();
+        });
       }
-      if (!document.hidden) context.resume().catch(() => {});
+      context.resume().catch(() => {});
     };
     const followTab = () => {
       if (document.hidden) context?.suspend();
@@ -63,6 +70,7 @@ export function useMusicPlayer() {
       document.removeEventListener("keydown", start);
       document.removeEventListener("visibilitychange", followTab);
       context?.close();
+      context = undefined;
     };
   }, [on]);
 }

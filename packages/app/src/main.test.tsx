@@ -27,7 +27,10 @@ let connectionBreaks: () => void;
 const words = (delta: string) => ({ type: "text-delta", id: "t", delta });
 
 async function answer(path: string, init?: RequestInit) {
-  if (path.endsWith(".m4a")) return new Response("music");
+  if (path.endsWith(".m4a")) {
+    if (musicFails) throw new TypeError("network");
+    return new Response("music");
+  }
   if (path === "/auth/v1/logout") return new Response(null, { status: 204 });
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
@@ -86,13 +89,19 @@ localStorage.setItem(
 );
 document.body.innerHTML = '<div id="root"></div>';
 let music = "never started";
+let musicFails = true;
 const part = { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect: () => part };
 globalThis.AudioContext = class {
   decodeAudioData = async () => ({});
-  createBufferSource = () => ({ ...part, start() {} });
+  createBufferSource = () => ({
+    ...part,
+    start() {
+      music = "playing";
+    },
+  });
   createGain = () => part;
   resume = async () => {
-    music = "playing";
+    if (music === "paused") music = "playing";
   };
   suspend = async () => {
     music = "paused";
@@ -234,7 +243,14 @@ test("the music plays until the user turns it off, and the app remembers that", 
     Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
     fireEvent(document, new Event("visibilitychange"));
   };
-  expect(music).toBe("playing");
+  expect(music).toBe("stopped"); // The file did not load until now.
+  musicFails = false;
+  showTab(false);
+  fireEvent.click(document.body);
+  showTab(true);
+  expect(music).toBe("stopped");
+  fireEvent.click(document.body);
+  await waitFor(() => expect(music).toBe("playing"));
   showTab(false);
   expect(music).toBe("paused");
   showTab(true);
@@ -248,7 +264,7 @@ test("the music plays until the user turns it off, and the app remembers that", 
 
   fireEvent.click(screen.getAllByRole("button", { name: "Turn music on" })[0] as HTMLElement);
   fireEvent.click(document.body);
-  expect(music).toBe("playing");
+  await waitFor(() => expect(music).toBe("playing"));
 });
 
 test("sign-out clears the chats from memory", async () => {
