@@ -236,3 +236,25 @@ test("an unknown address leads to the sign-in page, and to the chat when signed 
   await waitFor(() => expect(location.pathname).toBe("/home"));
   await screen.findByRole("heading", { name: "What’s on your heart?" });
 });
+
+test("a line picked on the landing page waits in the field after sign-in", async () => {
+  useAuthStore.setState({ user: null });
+  await screen.findByRole("button", { name: "Continue with Google" });
+  history.pushState(null, "", `/chats/new/jesus?say=${encodeURIComponent("I feel alone.")}`);
+  fireEvent(window, new PopStateEvent("popstate"));
+  await waitFor(() => expect(location.pathname).toBe("/"));
+
+  useAuthStore.setState({ user: { id: "new" } as User });
+  const field = await screen.findByRole("textbox", { name: "Write to Jesus" });
+  expect((field as HTMLTextAreaElement).value).toBe("I feel alone.");
+});
+
+test("a cancelled Google sign-in says so, once", async () => {
+  const { render, cleanup } = await import("@testing-library/react");
+  const { LoginPage } = await import("./pages/auth/login");
+  history.pushState(null, "", "/?error=access_denied#error=access_denied");
+  render(<LoginPage />);
+  expect(screen.getByRole("alert").textContent).toContain("You are not signed in yet");
+  expect(location.href).toBe("https://app.test/");
+  cleanup();
+});

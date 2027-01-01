@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Loader,
   PromptInput,
   PromptInputBody,
@@ -8,7 +9,7 @@ import {
   PromptInputTextarea,
 } from "@christianai/ui";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Window } from "@/components/window";
 import { useCreateConversation } from "@/hooks/use-conversations";
@@ -35,8 +36,10 @@ const TO_OTHERS = [
 export function NewConversationPage() {
   const { slug = "jesus" } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [input, setInput] = useState("");
-  const [starting, setStarting] = useState(false);
+  // The line a visitor picked on the landing page. It waits in the field until they send it.
+  const picked = useSearchParams()[0].get("say") ?? "";
+  const [input, setInput] = useState(TO_JESUS.includes(picked) ? picked : "");
+  const [starting, setStarting] = useState("");
   const { data: figure, isError, refetch } = useFigure(slug);
   const { loading: userLoading, hasPreferences } = usePreferences();
   const createConversation = useCreateConversation();
@@ -52,15 +55,15 @@ export function NewConversationPage() {
 
   const start = async (text: string) => {
     if (!text.trim() || starting) return;
-    setStarting(true);
+    setStarting(text);
     const person = figure ?? (await refetch()).data;
     if (!person) {
-      setStarting(false);
+      setStarting("");
       toast.error("No connection to the server. Your message was not sent.");
       return;
     }
     createConversation.mutate(person, {
-      onError: () => setStarting(false),
+      onError: () => setStarting(""),
       onSuccess: ({ id }) =>
         navigate(`/chats/${id}`, { replace: true, state: { initialMessage: text } }),
     });
@@ -80,10 +83,10 @@ export function NewConversationPage() {
   }
 
   return (
-    <ChatLayout name={name} src={src} lit={starting}>
+    <ChatLayout name={name} src={src} lit={!!starting}>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="flex min-h-full flex-col justify-end gap-6 py-4 lg:justify-center">
-          <Window name={name} src={src} className="mx-auto w-44 lg:hidden" />
+          <Window name={name} src={src} lit={!!starting} className="mx-auto w-44 lg:hidden" />
           <h1 className="text-balance text-center font-display text-4xl font-extrabold tracking-tight lg:text-left lg:text-6xl">
             {isJesus ? "What’s on your heart?" : `Talk to ${name}`}
           </h1>
@@ -93,8 +96,11 @@ export function NewConversationPage() {
                 key={line}
                 type="button"
                 onClick={() => start(line)}
-                disabled={starting}
-                className="rounded-2xl rounded-br-none bg-secondary px-4 py-2 text-left hover:bg-lemon hover:text-ink"
+                disabled={!!starting}
+                className={cn(
+                  "rounded-2xl rounded-br-none bg-secondary px-4 py-2 text-left hover:bg-lemon hover:text-ink",
+                  starting === line && "bg-lemon text-ink",
+                )}
               >
                 {line}
               </button>
@@ -115,7 +121,7 @@ export function NewConversationPage() {
             />
           </PromptInputBody>
           <PromptInputFooter className="justify-end">
-            <PromptInputSubmit aria-label="Send" disabled={!input.trim() || starting} />
+            <PromptInputSubmit aria-label="Send" disabled={!input.trim() || !!starting} />
           </PromptInputFooter>
         </PromptInput>
         <p className="text-center text-sm text-muted-foreground lg:text-left">

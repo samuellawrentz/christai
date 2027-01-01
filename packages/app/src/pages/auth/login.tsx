@@ -1,16 +1,29 @@
 import { Button, Input } from "@christianai/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Window } from "@/components/window";
 import { useAuth } from "@/shared/hooks/use-auth";
 
 const isDev = window.location.hostname === "localhost";
+// Google refuses sign-in inside the browsers of these apps.
+const inOtherApp = /FBAN|FBAV|Instagram|TikTok|musical_ly|Snapchat|; wv\)/.test(
+  navigator.userAgent,
+);
+// Google sends people back with this when they cancel or something fails.
+const signInFailed = () => new URLSearchParams(window.location.search).has("error");
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() =>
+    signInFailed() ? "You are not signed in yet. Press the button to try again." : "",
+  );
   const { signIn, signUp, signInWithGoogle } = useAuth();
+
+  // A reload must not show the old message again.
+  useEffect(() => {
+    if (signInFailed()) window.history.replaceState(window.history.state, "", "/");
+  }, []);
 
   const run = async (action: () => Promise<{ error: Error | null }>, done = "") => {
     setLoading(true);
@@ -62,6 +75,12 @@ export function LoginPage() {
         <p className="text-muted-foreground">
           New here? The same button makes your account. It is free right now.
         </p>
+        {inOtherApp && (
+          <p>
+            Google does not allow sign-in inside this app. Open this page in Safari or Chrome: look
+            in the menu at the top or bottom of the screen.
+          </p>
+        )}
         {notice && <p role="alert">{notice}</p>}
 
         {isDev && (
