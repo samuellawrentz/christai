@@ -1,113 +1,109 @@
 ---
-import { ArrowRight } from '@lucide/astro';
-import { Image } from 'astro:assets';
-import heroImage from '@/assets/hero-landing.png';
+import { APP_URL } from '../../brand';
+
+// Jesus' own words in the King James Version, the app's default translation.
+const lines = [
+  { say: 'I’m worn out.', verse: 'Come unto me, all ye that labour and are heavy laden, and I will give you rest.', ref: 'Matthew 11:28' },
+  { say: 'I’m afraid of what’s coming.', verse: 'Let not your heart be troubled, neither let it be afraid.', ref: 'John 14:27' },
+  { say: 'Can I still be forgiven?', verse: 'Neither do I condemn thee: go, and sin no more.', ref: 'John 8:11' },
+  { say: 'I lost someone I love.', verse: 'Blessed are they that mourn: for they shall be comforted.', ref: 'Matthew 5:4' },
+  { say: 'I feel alone.', verse: 'Lo, I am with you alway, even unto the end of the world.', ref: 'Matthew 28:20' },
+  { say: 'I don’t know how to pray.', verse: 'Your Father knoweth what things ye have need of, before ye ask him.', ref: 'Matthew 6:8' },
+];
 ---
 
-<section class="relative min-h-[100svh] flex items-center overflow-hidden texture-overlay">
-  <!-- Background hero image -->
-  <Image
-    src={heroImage}
-    alt="Biblical figures walking along an ancient sunlit pathway toward a distant city"
-    class="absolute inset-0 w-full h-full object-cover"
-    widths={[768, 1280, 1536]}
-    sizes="100vw"
-    loading="eager"
-    quality={85}
-  />
-  <!-- Layered warm overlays for depth + readability -->
-  <div class="absolute inset-0 bg-gradient-to-r from-[var(--color-ink)] via-[var(--color-ink)]/72 to-transparent" />
-  <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ink)] via-transparent to-[var(--color-ink)]/40" />
-  <!-- Divine light, drifting slowly from above -->
-  <div class="hero-light absolute -top-40 left-1/3 w-[55rem] h-[55rem] rounded-full pointer-events-none" />
-  <!-- Cinematic vignette -->
-  <div class="absolute inset-0 pointer-events-none" style="box-shadow: inset 0 0 220px 60px rgba(13,10,6,0.85);" />
-  <!-- Subtle golden glow from lower-left -->
-  <div class="absolute -bottom-32 -left-20 w-[40rem] h-[40rem] bg-[var(--color-ochre)]/15 rounded-full blur-3xl pointer-events-none" />
+<section class="hero">
+  <h1>What would you say to Jesus?</h1>
 
-  <div class="container mx-auto px-6 lg:px-8 relative z-10 pt-28 pb-24">
-    <div class="max-w-4xl lg:max-w-3xl">
-      <!-- Eyebrow -->
-      <p class="eyebrow eyebrow--light mb-7 animate-fade-in">
-        Wisdom From The Ages
-      </p>
-
-      <!-- Main headline -->
-      <h1 class="text-5xl md:text-6xl lg:text-7xl text-white leading-[0.98] mb-7 animate-fade-in" style="animation-delay: 0.1s">
-        Converse with the<br/>
-        <span class="italic text-gradient-gold">Voices of Scripture</span>
-      </h1>
-
-      <!-- Subheadline -->
-      <p class="text-xl md:text-2xl text-white/85 max-w-xl mb-8 leading-relaxed animate-fade-in" style="animation-delay: 0.2s">
-        Sit with Jesus, Moses, David, and eleven more. Ask the questions your heart carries — and receive wisdom drawn straight from the Word.
-      </p>
-
-      <!-- Scripture line -->
-      <p class="text-[var(--color-ochre-light)]/90 italic text-lg max-w-md mb-10 pl-5 border-l-2 border-[var(--color-ochre)]/50 animate-fade-in" style="animation-delay: 0.25s">
-        &ldquo;Your word is a lamp to my feet and a light to my path.&rdquo;
-        <span class="block not-italic text-sm tracking-widest uppercase text-white/45 mt-2">Psalm 119:105</span>
-      </p>
-
-      <!-- CTAs -->
-      <div class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center animate-fade-in" style="animation-delay: 0.3s">
-        <a
-          href="https://app.talktojesustoday.com/signup"
-          target="_blank"
-          rel="noopener noreferrer"
-          onclick="if(window.gtag){gtag('event', 'sign_up', {source: 'hero'});}"
-          class="btn-sacred inline-flex items-center justify-center gap-3"
-        >
-          Begin Your Journey
-          <ArrowRight class="w-5 h-5" />
-        </a>
-        <a
-          href="#figures"
-          class="btn-ghost btn-ghost--light inline-flex items-center justify-center"
-        >
-          Meet the Figures
-        </a>
-      </div>
-
-      <!-- Trust signals -->
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 mt-10 text-white/55 text-sm animate-fade-in" style="animation-delay: 0.35s">
-        <span class="inline-flex items-center gap-2"><span class="text-[var(--color-ochre-light)]">&#10041;</span> 14 Biblical Figures</span>
-        <span class="inline-flex items-center gap-2"><span class="text-[var(--color-ochre-light)]">&#10041;</span> Always Free</span>
-        <span class="inline-flex items-center gap-2"><span class="text-[var(--color-ochre-light)]">&#10041;</span> Private &amp; Secure</span>
-      </div>
+  <div class="triptych">
+    <div class="say" role="group" aria-label="Choose something to say">
+      {lines.map((line, i) => (
+        <button type="button" aria-pressed={i === 0 ? 'true' : 'false'} data-verse={line.verse} data-ref={line.ref}>{line.say}</button>
+      ))}
     </div>
-  </div>
 
-  <!-- Scroll indicator -->
-  <div class="absolute bottom-8 left-1/2 -translate-x-1/2 flex-col items-center gap-2 text-white/40 hidden sm:flex">
-    <span class="text-xs tracking-[0.3em] uppercase">Scroll</span>
-    <div class="w-px h-12 bg-gradient-to-b from-[var(--color-ochre)]/70 to-transparent scroll-line" />
+    <div class="window">
+      <img src="/images/jesus-window.webp" alt="Jesus with open hands, standing above Jerusalem at sunrise" width="960" height="1280" fetchpriority="high" />
+      <svg viewBox="0 0 480 640" aria-hidden="true">
+        <g class="glass">
+          <path class="blue" d="M166 118 0 195V60L170 84Z" /><path class="lemon" d="M170 84 0 60V0H100L200 46Z" /><path class="green" d="M200 46 100 0H240V34Z" />
+          <path class="blue" d="M280 46 380 0H240V34Z" /><path class="lemon" d="M310 84 480 60V0H380L280 46Z" /><path class="green" d="M314 118 480 195V60L310 84Z" />
+          <path class="green" d="M0 265 95 262 150 300 155 410 0 400Z" /><path class="lemon" d="M480 265 400 262 332 300 327 410 480 400Z" />
+          <path class="blue" d="M0 400 155 410 148 562 0 520Z" /><path class="blue" d="M480 400 327 410 334 562 480 520Z" />
+          <path class="green" d="M0 520 148 562 240 575V640H0Z" /><path class="lemon" d="M480 520 334 562 240 575V640H480Z" />
+        </g>
+        <circle class="halo" cx="240" cy="108" r="75" />
+      </svg>
+    </div>
+
+    <div class="answer">
+      <blockquote aria-live="polite">
+        <p id="verse">{lines[0].verse}</p>
+        <cite id="ref">{lines[0].ref}</cite>
+      </blockquote>
+      <a class="btn btn-light" href={`${APP_URL}/chats/new/jesus`} onclick="if(window.gtag){gtag('event', 'sign_up', {source: 'hero'});}">Talk to Jesus</a>
+      <p>Write to him in your own words. An AI answers in his voice and points you to the Bible. Free with a Google account.</p>
+    </div>
   </div>
 </section>
 
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.say button');
+  const verse = document.getElementById('verse')!;
+  const ref = document.getElementById('ref')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  buttons.forEach((button) =>
+    button.addEventListener('click', () => {
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      verse.textContent = button.dataset.verse!;
+      ref.textContent = button.dataset.ref!;
+      for (const el of [verse, ref]) el.animate({ opacity: [0, 1] }, calm.matches ? 0 : 450);
+    }),
+  );
+</script>
+
 <style>
-  .hero-light {
-    background: radial-gradient(circle, rgba(231, 205, 134, 0.28) 0%, rgba(231, 205, 134, 0.08) 35%, transparent 68%);
-    filter: blur(40px);
-    animation: heroDrift 16s ease-in-out infinite;
+  .hero { padding: 0.5rem 0 4rem; }
+  h1 { padding: 0 1.25rem; font-size: clamp(2.7rem, 6.3vw, 6rem); font-weight: 800; line-height: 0.98; text-align: center; text-wrap: balance; }
+
+  .triptych { display: grid; max-width: 36rem; margin: 1.25rem auto 0; }
+  .window { order: -1; position: relative; overflow: hidden; aspect-ratio: 6 / 5; margin: 0 1.25rem; border: 6px solid var(--color-ink); border-radius: 50% 50% 0 0 / 38% 38% 0 0; background: var(--color-ink); }
+  .window img, .window svg { position: absolute; inset: 0 0 auto; width: 100%; height: auto; aspect-ratio: 3 / 4; }
+  .glass { mix-blend-mode: hard-light; }
+  .glass path { stroke: var(--color-ink); stroke-width: 5; stroke-linejoin: round; fill-opacity: 0.72; animation: light 0.9s backwards; }
+  .glass path:nth-child(3n) { animation-delay: 0.15s; }
+  .glass path:nth-child(3n + 1) { animation-delay: 0.35s; }
+  .blue { fill: var(--color-blue); }
+  .lemon { fill: var(--color-lemon); }
+  .green { fill: var(--color-green); }
+  .halo { fill: none; stroke: var(--color-lemon); stroke-width: 7; }
+
+  .say { display: flex; gap: 0.5rem; overflow-x: auto; padding: 1rem 1.25rem; scrollbar-width: none; }
+  .say button { flex: none; padding: 0.6rem 1rem; border-radius: 1.2rem 1.2rem 1.2rem 0; background: var(--color-sky); font-size: 1.05rem; line-height: 1.3; text-align: left; cursor: pointer; }
+  .say button[aria-pressed='true'] { background: var(--color-lemon); }
+
+  .answer { margin: 0 1.25rem; padding: 1.4rem 1.25rem 1.5rem; background: var(--color-blue); color: #fff; }
+  #verse { font-family: 'Texturina', serif; font-size: 1.5rem; font-weight: 600; line-height: 1.2; text-wrap: balance; animation: speak 0.45s backwards; }
+  #ref { display: block; margin: 0.5rem 0 1.2rem; font-style: normal; animation: speak 0.45s 0.1s backwards; }
+  .answer a:focus-visible { outline-color: #fff; }
+  .answer > p { margin-top: 1rem; font-size: 1rem; line-height: 1.45; }
+
+  @media (min-width: 600px) { .say { flex-wrap: wrap; } }
+
+  @media (min-width: 1180px) {
+    .hero { padding: 0.75rem 2rem 5rem; }
+    .triptych { grid-template-columns: 1fr 36.5% 1fr; align-items: end; max-width: 80rem; margin: 2rem auto 0; }
+    .window { order: 0; z-index: 1; margin: 0; aspect-ratio: 3 / 4; border-width: 8px; }
+    .say, .answer { height: 82%; margin: 0; border: 8px solid var(--color-ink); }
+    .say { flex-flow: column; align-items: flex-start; justify-content: flex-end; gap: 0.45rem; padding: 1.25rem 1.75rem; margin-right: -8px; border-radius: 100% 0 0 0 / 45% 0 0 0; background: var(--color-lemon); }
+    .say button { background: rgb(255 255 255 / 0.4); font-size: 1.15rem; }
+    .say button:hover { background: rgb(255 255 255 / 0.7); }
+    .say button[aria-pressed='true'] { background: #fff; }
+    .answer { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; padding: 2rem 1.75rem; margin-left: -8px; border-radius: 0 100% 0 0 / 0 45% 0 0; }
+    #verse { font-size: clamp(1.2rem, 1.8vw, 1.9rem); }
   }
 
-  @keyframes heroDrift {
-    0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.9; }
-    50% { transform: translate(-3%, 4%) scale(1.08); opacity: 1; }
-  }
-
-  .scroll-line {
-    transform-origin: top;
-    animation: scrollPulse 2.4s var(--ease-sacred) infinite;
-  }
-
-  @keyframes scrollPulse {
-    0%, 100% { transform: scaleY(0.4); opacity: 0.4; }
-    50% { transform: scaleY(1); opacity: 1; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-light, .scroll-line { animation: none; }
-  }
+  @keyframes light { from { fill-opacity: 1; fill: var(--color-ink); } }
+  @keyframes speak { from { opacity: 0; } }
 </style>
