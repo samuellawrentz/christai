@@ -134,7 +134,7 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
               name={name}
               src={src}
               sending=""
-              onPick={(line) => send(line, TO_JESUS.includes(input) ? "" : input)}
+              onPick={(line) => send(line, [line, picked].includes(input) ? "" : input)}
             />
           ) : (
             <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">

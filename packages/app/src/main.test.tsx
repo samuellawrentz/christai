@@ -526,11 +526,11 @@ test("sign-out does not show the page of a visitor with the old text", async () 
 
 test("a visitor's own text stays in the field when they pick a line", async () => {
   await openAsVisitor();
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "My own words" } });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Can I still be forgiven?" } });
   const before = sent.length;
   fireEvent.click(screen.getByRole("button", { name: "I’m worn out." }));
   await waitFor(() => expect(sent).toHaveLength(before + 1));
   await answerVisitor("Rest.", 2);
-  await draftShown("My own words");
-  expect(waiting().jesus.draft).toBe("My own words");
+  await draftShown("Can I still be forgiven?");
+  expect(waiting().jesus.draft).toBe("Can I still be forgiven?");
 });
