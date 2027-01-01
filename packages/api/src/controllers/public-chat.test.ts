@@ -156,3 +156,22 @@ test("an empty answer gives no chat to keep", async () => {
   reply = " ";
   expect(await readEnd(await write("Hello"))).toBeUndefined();
 });
+
+test("Safari may send the header that the chat library adds", async () => {
+  for (const path of ["/public/chat", "/chats/converse"]) {
+    const res = await app.handle(
+      new Request(`http://api.test${path}`, {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://app.talktojesustoday.com",
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "authorization,content-type,user-agent",
+        },
+      }),
+    );
+    const allowed = res.headers.get("Access-Control-Allow-Headers")?.toLowerCase().split(", ");
+    expect(allowed).toEqual(
+      expect.arrayContaining(["authorization", "content-type", "user-agent"]),
+    );
+  }
+});

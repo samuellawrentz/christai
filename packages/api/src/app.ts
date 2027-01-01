@@ -39,7 +39,8 @@ const createApp = () => {
           ...(process.env.EXTRA_CORS_ORIGIN ? [process.env.EXTRA_CORS_ORIGIN] : []),
         ],
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization"],
+        // The chat library sets User-Agent. Safari asks for it and blocks the message without it.
+        allowedHeaders: ["Content-Type", "Authorization", "User-Agent"],
         credentials: true,
         maxAge: 7200,
       }),
