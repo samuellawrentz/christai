@@ -47,10 +47,12 @@
   container-type: inline-size;
 }
 
+/* They reach over the edge: only the box itself takes the mouse, not the layers. */
 .window-dome,
 .window-person,
 .window-shine {
   position: absolute;
+  pointer-events: none;
 }
 
 .window-dome {
@@ -118,8 +120,6 @@
 /* Light that falls out of the window into the room */
 .window-shine {
   inset: -14% -18% -8%;
-  /* It lies over the neighbours and must not take their clicks. */
-  pointer-events: none;
   background: radial-gradient(
     closest-side,
     rgb(255 190 105 / 0.6),
