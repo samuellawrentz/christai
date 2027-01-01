@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { toast } from "sonner";
 import { conversationsApi } from "@/lib/api";
-import { APIError } from "@/lib/query-client";
 import { convertToUIMessages } from "@/utils/message-adapter";
 
 export function useConversations() {
@@ -117,7 +116,7 @@ export function usePublicShare(shareId: string) {
       const response = await fetch(`${baseUrl}/public/share/${shareId}`);
 
       if (!response.ok) {
-        throw new APIError("Failed to fetch shared conversation", response.status);
+        throw new Error("Failed to fetch shared conversation");
       }
 
       const apiResponse = await response.json();
