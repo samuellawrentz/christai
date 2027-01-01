@@ -56,6 +56,7 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
   const [leaving, setLeaving] = useState(false);
   const checkBox = useRef<HTMLDivElement>(null);
   const check = useRef<ReturnType<typeof startCheck>>(null);
+  const left = useRef(false);
   const { scrollRef, contentRef } = useStickToBottom();
 
   const [chat] = useState(
@@ -85,8 +86,12 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
 
   useEffect(() => {
     if (!checkBox.current) return;
+    left.current = false;
     check.current = startCheck(checkBox.current);
-    return () => check.current?.stop();
+    return () => {
+      check.current?.stop();
+      left.current = true;
+    };
   }, []);
 
   // `typed` is the person's own text when they pick a line instead. It stays in the field.
@@ -98,6 +103,8 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     setProblem("");
     keepFirstChat(slug, { before, draft: typed || text });
     await chat.sendMessage({ text });
+    // A late answer must not replace what the visitor writes when they come back.
+    if (left.current) return;
 
     const signed = chat.messages.at(-1)?.metadata;
     if (signed) return keepFirstChat(slug, { before: signed, draft: typed || undefined });

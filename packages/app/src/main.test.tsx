@@ -534,3 +534,20 @@ test("a visitor's own text stays in the field when they pick a line", async () =
   await draftShown("Can I still be forgiven?");
   expect(waiting().jesus.draft).toBe("Can I still be forgiven?");
 });
+
+test("an answer that the visitor left does not replace what they write after it", async () => {
+  await openAsVisitor();
+  await write("Are you there?");
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("I am"));
+  await screen.findByText("I am");
+  fireEvent.click(screen.getByRole("link", { name: "Sign in" }));
+  await screen.findByRole("heading", { name: "Talk to Jesus" });
+
+  visit("/chats/new/jesus");
+  await draftShown("Are you there?");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Something new" } });
+  modelSends({ type: "finish", messageMetadata: signed(2) });
+  connectionEnds();
+  await Bun.sleep(20);
+  expect(waiting().jesus).toEqual({ draft: "Something new" });
+});
