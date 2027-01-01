@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { Window } from "./window";
 
 const pictureOf = (name: string, src?: string) =>
-  renderToString(<Window name={name} src={src} />).match(/<img src="([^"]+)"/)?.[1];
+  renderToString(<Window name={name} src={src} />).match(/<img[^>]* src="([^"]+)"/)?.[1];
 
 test("a person with a cut-out is found by name or by picture address", () => {
   expect(pictureOf("Jesus Christ")).toBe("/images/jesus-person.webp");

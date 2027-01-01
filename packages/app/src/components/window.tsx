@@ -89,6 +89,7 @@ export function Window({ name, src, lit, className }: WindowProps) {
       <div className="window-person">
         <div className="window-ground" />
         <img
+          loading="lazy"
           src={`/images/${person}-person.webp`}
           alt={name}
           className="absolute inset-0 size-full"
