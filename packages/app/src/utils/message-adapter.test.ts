@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Message } from "@christianai/shared/types/api/models";
-import { convertToUIMessages } from "./message-adapter";
+import { convertToUIMessages, textOf } from "./message-adapter";
 
 const createMessage = (overrides: Partial<Message> = {}): Message => ({
   id: crypto.randomUUID(),
@@ -69,4 +69,14 @@ describe("convertToUIMessages", () => {
     expect(result[0]!.id).toBe("uuid-1");
     expect(result[1]!.id).toBe("uuid-2");
   });
+});
+
+test("textOf keeps the words written before and after a verse lookup", () => {
+  const parts = [
+    { type: "text" as const, text: "I hear you." },
+    { type: "step-start" as const },
+    { type: "text" as const, text: "" },
+    { type: "text" as const, text: "Rest." },
+  ];
+  expect(textOf({ id: "1", role: "assistant", parts })).toBe("I hear you.\n\nRest.");
 });
