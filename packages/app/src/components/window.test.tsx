@@ -13,6 +13,10 @@ test("a person with a cut-out is found by name or by picture address", () => {
   );
 });
 
+test("the picture address decides before the name", () => {
+  expect(pictureOf("Mary, mother of Jesus", "/images/mary.webp")).not.toContain("jesus");
+});
+
 test("everyone else keeps their own picture", () => {
   expect(pictureOf("Noah", "/images/noah.webp")).toBe("/images/noah.webp");
   // The API sends null for a person without a picture.
