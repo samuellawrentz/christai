@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { PEOPLE } from "@christianai/shared/constants/people.ts";
 import { renderToString } from "react-dom/server";
 import { Window } from "./window";
 
@@ -15,6 +17,14 @@ test("a person with a cut-out is found by name or by picture address", () => {
 
 test("the picture address decides before the name", () => {
   expect(pictureOf("Mary, mother of Jesus", "/images/mary.webp")).not.toContain("jesus");
+});
+
+test("each person has a cut-out", () => {
+  for (const [slug, name] of Object.entries(PEOPLE)) {
+    const picture = `/images/${slug}-person.webp`;
+    expect(pictureOf(name)).toBe(picture);
+    expect(existsSync(`${import.meta.dir}/../../public${picture}`)).toBe(true);
+  }
 });
 
 test("everyone else keeps their own picture", () => {
