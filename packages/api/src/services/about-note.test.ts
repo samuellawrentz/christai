@@ -176,9 +176,10 @@ test("a chat is not deleted when its note cannot be", async () => {
 
 /** Runs it once, just before the API sends this request to the database. */
 const justBefore = (wanted: string, run: () => unknown) => {
-  before = (request) => {
+  before = async (request) => {
     if (request !== wanted) return;
     before = () => {};
+    await Bun.sleep(2); // Two saves in one millisecond would have the same version.
     return run();
   };
 };
@@ -198,7 +199,12 @@ test("a note from before a delete is not saved over the one that came after it",
 });
 
 test("a note that is saved while its chat is being deleted goes too", async () => {
-  justBefore("PATCH conversations", refresh);
+  justBefore("PATCH conversations", async () => {
+    await refresh();
+    justBefore("PATCH users", () => {
+      throw new TypeError("network"); // Once: the API tries again.
+    });
+  });
   await call("DELETE", `/conversations/${OPEN_CHAT}`);
   expect(toModel).toHaveLength(1);
   expect(anna.about_note).toBeNull();
