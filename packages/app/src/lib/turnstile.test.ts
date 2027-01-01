@@ -10,6 +10,7 @@ afterAll(() => {
 async function open() {
   let widget: Callbacks = {};
   let resets = 0;
+  let clickNeeded = false;
   globalThis.window = {
     turnstile: {
       render: (_box: unknown, options: Callbacks) => {
@@ -20,9 +21,11 @@ async function open() {
       remove() {},
     },
   } as unknown as typeof window;
-  const check = startCheck({} as HTMLElement, () => {});
+  const check = startCheck({} as HTMLElement, (needed) => {
+    clickNeeded = needed;
+  });
   await Bun.sleep(0);
-  return { check, widget, resets: () => resets };
+  return { check, widget, resets: () => resets, clickNeeded: () => clickNeeded };
 }
 
 test("each message gets its own token", async () => {
@@ -57,4 +60,13 @@ test("an error ends the wait, and a token that comes after it still counts", asy
   widget["error-callback"]?.();
   widget.callback?.("late");
   expect(await check.token()).toBe("late");
+});
+
+test("a check that fails while it waits for a click does not ask for one in the next check", async () => {
+  const { check, widget, clickNeeded } = await open();
+  widget["before-interactive-callback"]?.();
+  expect(clickNeeded()).toBe(true);
+  widget["error-callback"]?.();
+  check.again();
+  expect(clickNeeded()).toBe(false);
 });

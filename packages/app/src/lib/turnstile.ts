@@ -47,6 +47,7 @@ export function startCheck(box: HTMLElement, onClickNeeded: (needed: boolean) =>
   };
   const begin = async () => {
     expect();
+    onClickNeeded(false);
     if (id) return window.turnstile?.reset(id);
     try {
       await load();
