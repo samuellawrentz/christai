@@ -17,6 +17,7 @@
     "dev": "vite",
     "build": "bun run typecheck && bun --bun x vite build",
     "preview": "vite preview",
+    "deploy:cf": "bun run build && bunx wrangler@4.177.0 deploy",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
