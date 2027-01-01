@@ -45,7 +45,7 @@ const readTime = Math.max(1, Math.ceil(wordCount / 200));
 <BaseLayout
   title={post.data.title}
   description={post.data.description}
-  image={post.data.image}
+  image={featuredImage?.src}
   url={`/blog/${post.slug}/`}
 >
   <main class="article-page">
@@ -219,7 +219,7 @@ const readTime = Math.max(1, Math.ceil(wordCount / 200));
     font-size: 0.7rem;
     letter-spacing: 0.15em;
     text-transform: uppercase;
-    color: var(--color-ochre);
+    color: var(--color-ochre-light);
     border: 1px solid rgba(196, 163, 90, 0.3);
     padding: 0.3rem 0.75rem;
   }
@@ -369,7 +369,7 @@ const readTime = Math.max(1, Math.ceil(wordCount / 200));
     font-size: 0.75rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: var(--color-ochre);
+    color: var(--color-ochre-light);
   }
 
   .related-title {
