@@ -33,6 +33,7 @@ import {
 } from "@/hooks/use-conversations";
 import { ChatLayout } from "@/layouts/chat-layout";
 import { api } from "@/lib/api";
+import { keepFirstChat, readFirstChats } from "@/lib/first-chats";
 import { queryClient } from "@/lib/query-client";
 import { supabase } from "@/lib/supabase";
 import { hasNewAnswer, textOf } from "@/utils/message-adapter";
@@ -161,7 +162,7 @@ function ConversationCore({
   initialMessage,
   onInitialMessageSent,
 }: ConversationCoreProps) {
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => readFirstChats()[conversationId]?.draft ?? "");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
@@ -274,6 +275,7 @@ function ConversationCore({
 
     sendMessage({ text: message.text });
     setInput("");
+    keepFirstChat(conversationId, {});
   };
 
   if (convLoading) return null;

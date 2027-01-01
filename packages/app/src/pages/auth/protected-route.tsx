@@ -1,7 +1,9 @@
 import { Loader } from "@christianai/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { forgetFirstChats, hasAnswers } from "@/lib/first-chats";
 import { useAuth } from "../../shared/hooks/use-auth";
+import { SaveFirstChats } from "./save-first-chats";
 
 const START_KEY = "start-at";
 
@@ -12,6 +14,7 @@ export function ProtectedRoute() {
   const { userAuthenticated, loading } = useAuth();
   const { pathname, hash } = useLocation();
   const wasSignedIn = useRef(false);
+  const [tried, setTried] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -19,6 +22,7 @@ export function ProtectedRoute() {
     const asked = !(userAuthenticated || wasSignedIn.current) && pathname.startsWith("/chats/new/");
     if (asked) sessionStorage.setItem(START_KEY, pathname + hash);
     else sessionStorage.removeItem(START_KEY);
+    if (wasSignedIn.current && !userAuthenticated) forgetFirstChats();
     wasSignedIn.current = userAuthenticated;
   }, [loading, userAuthenticated, pathname, hash]);
 
@@ -28,6 +32,10 @@ export function ProtectedRoute() {
 
   if (!userAuthenticated) {
     return <Navigate to="/" replace />;
+  }
+
+  if (!tried && hasAnswers()) {
+    return <SaveFirstChats onDone={() => setTried(true)} />;
   }
 
   return <Outlet />;

@@ -19,6 +19,8 @@ const old = {
 };
 const chats = [old];
 const sent: string[] = [];
+const firstChats: string[] = [];
+let firstChatStatus = 200;
 let saved: object[] = [];
 let messagesFail = false;
 let messagesWait: Promise<void> | undefined;
@@ -36,6 +38,12 @@ async function answer(path: string, init?: RequestInit) {
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
   if (path === "/figures/jesus") return Response.json({ data: jesus });
+  if (path === "/conversations/first") {
+    firstChats.push(init?.body as string);
+    const { proof } = JSON.parse(init?.body as string);
+    const id = proof === "ab" ? chat.id : `saved ${proof}`;
+    return Response.json({ data: { id } }, { status: firstChatStatus });
+  }
   if (path === "/conversations" && init?.method === "POST") {
     chats.unshift({ ...chat, title: "", updated_at: "2027-01-01" });
     return Response.json({ data: chat });
@@ -78,16 +86,18 @@ process.env.VITE_SUPABASE_ANON_KEY = "public";
 process.env.VITE_API_URL = "https://api.test";
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   answer(new URL(input instanceof Request ? input.url : input).pathname, init)) as typeof fetch;
-localStorage.setItem(
-  "sb-db-auth-token",
-  JSON.stringify({
-    access_token: "a.b.c",
-    refresh_token: "r",
-    token_type: "bearer",
-    expires_at: Date.now() / 1000 + 3600,
-    user,
-  }),
-);
+const signIn = () =>
+  localStorage.setItem(
+    "sb-db-auth-token",
+    JSON.stringify({
+      access_token: "a.b.c",
+      refresh_token: "r",
+      token_type: "bearer",
+      expires_at: Date.now() / 1000 + 3600,
+      user,
+    }),
+  );
+signIn();
 document.body.innerHTML = '<div id="root"></div>';
 let music = "never started";
 let musicFails = true;
@@ -307,6 +317,65 @@ test("a line picked on the landing page waits in the field after sign-in", async
   useAuthStore.setState({ user: { id: "new" } as User });
   const field = await screen.findByRole("textbox", { name: "Write to Jesus" });
   expect((field as HTMLTextAreaElement).value).toBe("I feel alone.");
+});
+
+const waitingChat = (proof: string, draft: string) => ({ before: { chat: "{}", proof }, draft });
+const signInAfterWriting = async (status: number, start = "/chats/new/jesus", others = {}) => {
+  useAuthStore.setState({ user: null });
+  await screen.findByRole("button", { name: "Continue with Google" });
+  sessionStorage.setItem("start-at", start);
+  sessionStorage.setItem(
+    "first-chats",
+    JSON.stringify({ jesus: waitingChat("ab", "And tomorrow?"), ...others }),
+  );
+  firstChatStatus = status;
+  signIn();
+  useAuthStore.setState({ user: { id: "new" } as User });
+};
+const waiting = () => JSON.parse(sessionStorage.getItem("first-chats") ?? "{}");
+const draftShown = (text: string) =>
+  waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(text));
+
+test("what a visitor wrote is saved after sign-in, and the unsent text waits in that chat", async () => {
+  const before = firstChats.length;
+  await signInAfterWriting(200);
+  await waitFor(() => expect(location.pathname).toBe(`/chats/${chat.id}`));
+  await draftShown("And tomorrow?");
+  expect(firstChats.slice(before)).toEqual(['{"chat":"{}","proof":"ab"}']);
+  expect(waiting().jesus).toEqual({});
+
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sent.at(-1)).toContain("And tomorrow?"));
+  expect(JSON.stringify(waiting())).not.toContain("tomorrow");
+});
+
+test("two chats are both saved, and each keeps its own unsent text", async () => {
+  await signInAfterWriting(200, "/home", { moses: waitingChat("cd", "Were you afraid?") });
+  await waitFor(() => expect(location.pathname).toBe(`/chats/${chat.id}`));
+  await draftShown("And tomorrow?");
+  expect(waiting()["saved cd"].draft).toBe("Were you afraid?");
+});
+
+test("the copy stays when saving fails, also after a new message", async () => {
+  await signInAfterWriting(500);
+  await screen.findByText(/Reload the page to try again/);
+  await draftShown("And tomorrow?");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(location.pathname).toBe(`/chats/${chat.id}`));
+  expect(waiting().jesus).toEqual({ before: { chat: "{}", proof: "ab" } });
+});
+
+test("the copy goes when the server never takes it, and the unsent text stays", async () => {
+  await signInAfterWriting(400);
+  await screen.findByText("Your first messages could not be saved.");
+  await draftShown("And tomorrow?");
+  expect(waiting().jesus).toEqual({ draft: "And tomorrow?" });
+});
+
+test("sign-out also forgets what was written before sign-in", async () => {
+  expect(sessionStorage.getItem("first-chats")).toContain("tomorrow");
+  useAuthStore.setState({ user: null });
+  await waitFor(() => expect(sessionStorage.getItem("first-chats")).toBeNull());
 });
 
 test("a cancelled Google sign-in says so, once", async () => {

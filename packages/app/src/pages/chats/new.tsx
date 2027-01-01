@@ -16,6 +16,7 @@ import { useCreateConversation } from "@/hooks/use-conversations";
 import { useFigure } from "@/hooks/use-figures";
 import { usePreferences } from "@/hooks/use-preferences";
 import { ChatLayout } from "@/layouts/chat-layout";
+import { keepFirstChat, readFirstChats } from "@/lib/first-chats";
 
 // The same six lines as the window on the landing page.
 const TO_JESUS = [
@@ -39,7 +40,9 @@ export function NewConversationPage() {
   // The line a visitor picked on the landing page waits in the field until they send it.
   // It is personal, so it comes after the #: no server or log gets that part of an address.
   const picked = new URLSearchParams(useLocation().hash.slice(1)).get("say") ?? "";
-  const [input, setInput] = useState(TO_JESUS.includes(picked) ? picked : "");
+  const [input, setInput] = useState(
+    () => readFirstChats()[slug]?.draft ?? (TO_JESUS.includes(picked) ? picked : ""),
+  );
   const [starting, setStarting] = useState("");
   const { data: figure, isError, refetch } = useFigure(slug);
   const { loading: userLoading, hasPreferences } = usePreferences();
@@ -65,8 +68,10 @@ export function NewConversationPage() {
     }
     createConversation.mutate(person, {
       onError: () => setStarting(""),
-      onSuccess: ({ id }) =>
-        navigate(`/chats/${id}`, { replace: true, state: { initialMessage: text } }),
+      onSuccess: ({ id }) => {
+        keepFirstChat(slug, { ...readFirstChats()[slug], draft: undefined });
+        navigate(`/chats/${id}`, { replace: true, state: { initialMessage: text } });
+      },
     });
   };
 
