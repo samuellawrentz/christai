@@ -130,20 +130,18 @@ async function readAnswer(res: Response, onText: (words: string) => void) {
     sentAt = Date.now();
   };
 
-  for await (const bytes of readPieces(res.body!, () => !!text)) {
-    rest += decoder.decode(bytes, { stream: true });
-    const lines = rest.split("\n");
-    rest = lines.pop() ?? "";
-    try {
+  try {
+    for await (const bytes of readPieces(res.body!, () => !!text)) {
+      rest += decoder.decode(bytes, { stream: true });
+      const lines = rest.split("\n");
+      rest = lines.pop() ?? "";
       lines.forEach(read);
-    } catch (error) {
-      send(); // The words before the error are still worth showing.
-      throw error;
+      if (Date.now() - sentAt >= SEND_EVERY_MS) send();
     }
-    if (Date.now() - sentAt >= SEND_EVERY_MS) send();
+    read(rest);
+  } finally {
+    send(); // Also when the answer breaks off: the words before that are still worth showing.
   }
-  read(rest);
-  send();
   if (!finished) throw new Error("Model answer was cut off");
   for (const { function: fn } of calls.filter(Boolean)) {
     // Arguments go back to the model in the next step, and a host refuses broken ones.
