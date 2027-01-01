@@ -51,13 +51,14 @@ const lines = [
   const buttons = document.querySelectorAll<HTMLButtonElement>('.say button');
   const verse = document.getElementById('verse')!;
   const ref = document.getElementById('ref')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   buttons.forEach((button) =>
     button.addEventListener('click', () => {
       buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
       verse.textContent = button.dataset.verse!;
       ref.textContent = button.dataset.ref!;
-      for (const el of [verse, ref]) for (const a of el.getAnimations()) { a.cancel(); a.play(); }
+      for (const el of [verse, ref]) el.animate({ opacity: [0, 1] }, calm.matches ? 0 : 450);
     }),
   );
 </script>
@@ -85,6 +86,7 @@ const lines = [
   .answer { margin: 0 1.25rem; padding: 1.4rem 1.25rem 1.5rem; background: var(--color-blue); color: #fff; }
   #verse { font-family: 'Texturina', serif; font-size: 1.5rem; font-weight: 600; line-height: 1.2; text-wrap: balance; animation: speak 0.45s backwards; }
   #ref { display: block; margin: 0.5rem 0 1.2rem; font-style: normal; animation: speak 0.45s 0.1s backwards; }
+  .answer a:focus-visible { outline-color: #fff; }
   .answer > p { margin-top: 1rem; font-size: 1rem; line-height: 1.45; }
 
   @media (min-width: 600px) { .say { flex-wrap: wrap; } }
