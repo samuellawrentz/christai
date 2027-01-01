@@ -2,12 +2,12 @@ import { Button, Input } from "@christianai/ui";
 import { useEffect, useState } from "react";
 import { Window } from "@/components/window";
 import { useAuth } from "@/shared/hooks/use-auth";
+import { getStart } from "./protected-route";
 
 const isDev = window.location.hostname === "localhost";
 // Google refuses sign-in inside the browsers of these apps.
-const inOtherApp = /FBAN|FBAV|Instagram|TikTok|musical_ly|Snapchat|; wv\)/.test(
-  navigator.userAgent,
-);
+export const refusedByGoogle = (userAgent: string) =>
+  /FBAN|FBAV|Instagram|TikTok|musical_ly|Snapchat|; wv\)/.test(userAgent);
 // Google sends people back with this when they cancel or something fails.
 const signInFailed = () => new URLSearchParams(window.location.search).has("error");
 
@@ -18,12 +18,15 @@ export function LoginPage() {
   const [notice, setNotice] = useState(() =>
     signInFailed() ? "You are not signed in yet. Press the button to try again." : "",
   );
+  const inOtherApp = refusedByGoogle(navigator.userAgent);
   const { signIn, signUp, signInWithGoogle } = useAuth();
 
   // A reload must not show the old message again.
   useEffect(() => {
     if (signInFailed()) window.history.replaceState(window.history.state, "", "/");
-  }, []);
+    // "Open in Safari" takes the address along: keep the person and the line in it.
+    if (inOtherApp) window.history.replaceState(window.history.state, "", getStart());
+  }, [inOtherApp]);
 
   const run = async (action: () => Promise<{ error: Error | null }>, done = "") => {
     setLoading(true);
@@ -44,6 +47,12 @@ export function LoginPage() {
         <p className="text-lg">
           Write what is on your heart. An AI answers in his voice and points you to the Bible.
         </p>
+        {inOtherApp && (
+          <p>
+            Google does not allow sign-in inside this app. Open this page in Safari or Chrome: look
+            in the menu at the top or bottom of the screen.
+          </p>
+        )}
         <Button
           size="lg"
           className="h-12 w-full gap-3 text-base"
@@ -75,12 +84,6 @@ export function LoginPage() {
         <p className="text-muted-foreground">
           New here? The same button makes your account. It is free right now.
         </p>
-        {inOtherApp && (
-          <p>
-            Google does not allow sign-in inside this app. Open this page in Safari or Chrome: look
-            in the menu at the top or bottom of the screen.
-          </p>
-        )}
         {notice && <p role="alert">{notice}</p>}
 
         {isDev && (

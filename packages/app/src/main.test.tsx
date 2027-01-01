@@ -258,3 +258,14 @@ test("a cancelled Google sign-in says so, once", async () => {
   expect(location.href).toBe("https://app.test/");
   cleanup();
 });
+
+test("only the browsers inside other apps get the hint about Google", async () => {
+  const { refusedByGoogle } = await import("./pages/auth/login");
+  const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15";
+  const android = "Mozilla/5.0 (Linux; Android 15; Pixel 9";
+  expect(refusedByGoogle(`${iPhone} Mobile/15E148 Instagram 350.0`)).toBe(true);
+  expect(refusedByGoogle(`${iPhone} Mobile/15E148 [FBAN/FBIOS;FBAV/490.0]`)).toBe(true);
+  expect(refusedByGoogle(`${android}; wv) Chrome/140.0 Mobile Safari/537.36`)).toBe(true);
+  expect(refusedByGoogle(`${iPhone} Version/18.0 Mobile/15E148 Safari/604.1`)).toBe(false);
+  expect(refusedByGoogle(`${android}) Chrome/140.0 Mobile Safari/537.36`)).toBe(false);
+});
