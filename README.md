@@ -1,20 +1,18 @@
-# ChristianAI
+# Talk to Jesus
 
-A platform for meaningful conversations with biblical figures using advanced AI technology.
+[Try Talk to Jesus](https://app.talktojesustoday.com/chats/new/jesus) · [Website](https://talktojesustoday.com/) · [Privacy](https://talktojesustoday.com/privacy/)
 
-## 🏗️ Project Structure
+Talk to Jesus is a free, open-source web app for exploring the Bible through AI conversations. Try two messages without signing in. Start with “What did Jesus teach about worrying about tomorrow?” and ask for the passage in context.
 
-```
-christianai/
-├── packages/
-│   ├── website/        # Marketing website (GitHub Pages)
-│   ├── app/           # Main application (Vercel)
-│   └── api/           # Backend API (Render)
-├── .github/
-│   └── workflows/
-│       └── deploy-website.yml  # Auto-deploy website to GitHub Pages
-└── package.json       # Workspace root
-```
+The replies are AI-generated and can be wrong. Check the references in your Bible. The app cannot speak for God or replace prayer or pastoral care.
+
+## Project structure
+
+| Package | Purpose | Live site |
+| --- | --- | --- |
+| [Website](./packages/website) | Astro site and articles | [talktojesustoday.com](https://talktojesustoday.com/) |
+| [App](./packages/app) | React chat interface and Supabase sign-in | [app.talktojesustoday.com](https://app.talktojesustoday.com/) |
+| [API](./packages/api) | Chat and Bible passage lookup | [api.talktojesustoday.com](https://api.talktojesustoday.com/) |
 
 ## 🚀 Quick Start
 
@@ -29,8 +27,8 @@ bun install
 bun run dev
 
 # Run individually
-bun run dev:website   # http://localhost:5173
-bun run dev:app      # http://localhost:5174
+bun run dev:website
+bun run dev:app
 bun run dev:api      # http://localhost:3001
 ```
 
@@ -43,55 +41,6 @@ bun run build
 bun run build:website
 bun run build:app
 ```
-
-## 🌍 Deployment
-
-### Architecture
-| Service | Hosting | Domain | Auto-Deploy |
-|---------|---------|--------|-------------|
-| **Website** | GitHub Pages | `christianai.world` | ✅ On push to `packages/website` |
-| **App** | Vercel | `app.christianai.world` | ✅ On push to `packages/app` |
-| **API** | Render | `api.christianai.world` | ✅ On push to `packages/api` |
-
-### Setup Guide
-
-#### 1. Website (GitHub Pages)
-Already configured. Deploys automatically via GitHub Actions when `packages/website` changes.
-
-**DNS**: CNAME `@` → `[username].github.io`
-
-#### 2. App (Vercel)
-1. Connect GitHub repo to Vercel
-2. Configure:
-   - Root Directory: `packages/app`
-   - Framework: Vite
-   - Build Command: `bun run build`
-3. Add environment variables (Supabase credentials)
-4. Set custom domain: `app.christianai.world`
-
-**DNS**: CNAME `app` → `cname.vercel-dns.com`
-
-#### 3. API (Render)
-Already deployed at `api.christianai.world`.
-
-## 📦 Packages
-
-### [Website](./packages/website)
-Static marketing site built with Vite + Tailwind CSS.
-- Landing page
-- Waitlist forms
-- SEO optimized
-
-### [App](./packages/app)
-React SPA with authentication and chat features.
-- Supabase authentication
-- Chat with biblical figures
-- Protected routes
-
-### [API](./packages/api)
-Bun-based backend API.
-- Waitlist management
-- Future: Chat API endpoints
 
 ## 🛠️ Development
 
@@ -135,7 +84,7 @@ PORT=3001
 - **Backend**: Bun
 - **Database**: Supabase (PostgreSQL)
 - **Auth**: Supabase Auth
-- **Hosting**: GitHub Pages, Vercel, Render
+- **Hosting**: Cloudflare Workers
 - **CI/CD**: GitHub Actions
 - **Package Manager**: Bun
 
@@ -148,4 +97,4 @@ PORT=3001
 
 ## 📄 License
 
-Copyright © 2024 ChristianAI
+[MIT License](./LICENSE) © 2025 Samuel Lawrentz
