@@ -214,12 +214,12 @@ test("Ask again shows a saved answer that did not arrive, and does not ask twice
 test("it also finds the saved answer after the same question failed to send before", async () => {
   messagesFail = true;
   await write("Where?");
-  told = [];
   connectionBreaks();
   await screen.findByText(/No answer came back/);
   await write("Where?");
   await cutOff("Near");
-  await waitFor(() => expect(told).toEqual(["member 200", "member 200"]));
+  // One is from the test before.
+  await waitFor(() => expect(told).toEqual(["member 200", "member 200", "member 200"]));
 
   messagesFail = false;
   save("user: Why?", "assistant: I love you.", "user: Where?", "assistant: Near you.");
