@@ -1,6 +1,6 @@
 // Makes the calm music of the app from nothing but math: no recordings, so no licence is needed.
 // bun scripts/calm-strings.js
-// ffmpeg -i calm-strings.wav -af volume=-3.7dB -c:a aac -b:a 80k src/assets/calm-strings.m4a
+// ffmpeg -i calm-strings.wav -af volume=-3.7dB -c:a aac -b:a 80k src/assets/calm-strings.m4a && rm calm-strings.wav
 import { writeFileSync } from "node:fs";
 
 const SR = 44100;
