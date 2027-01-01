@@ -13,6 +13,7 @@ const openrouter = createOpenRouter({
 
 const MODEL = "openai/gpt-oss-120b";
 const MESSAGE_HISTORY_LIMIT = 10;
+const MAX_STEPS = 3; // tool calls + final response
 
 export const chats = (app: AppType) => {
   return app.post(
@@ -110,10 +111,13 @@ export const chats = (app: AppType) => {
       const abort = new AbortController();
       const result = streamText({
         abortSignal: abort.signal,
-        model: openrouter.chat(MODEL),
+        model: openrouter.chat(MODEL, { reasoning: { effort: "low" } }),
         messages,
         tools: bibleTools,
-        stopWhen: stepCountIs(3), // Allow up to 3 steps (tool calls + final response)
+        stopWhen: stepCountIs(MAX_STEPS),
+        // Without this the model can spend every step on tools and the reply stays empty.
+        prepareStep: ({ stepNumber }) =>
+          stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : undefined,
         temperature: 0.8,
         maxOutputTokens: 1000,
         onStepFinish({ toolCalls, toolResults }) {

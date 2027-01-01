@@ -22,21 +22,32 @@ const stored = Array.from({ length: 12 }, (_, i) => ({
 let insertFails = false;
 let inserted: { role: string; content: string }[] = [];
 let sentToModel: { role: string; content: string }[] = [];
+let alwaysCallsTools = false;
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : input);
   if (url.hostname === "openrouter.ai") {
-    sentToModel = JSON.parse(init?.body as string).messages;
+    const request = JSON.parse(init?.body as string);
+    sentToModel = request.messages;
     await Bun.sleep(MODEL_MS);
     const chunk = (delta: object, finish_reason: string | null) =>
       `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
+    if (alwaysCallsTools && request.tool_choice !== "none") {
+      const call = { index: 0, id: "c", type: "function" };
+      const fn = { name: "getBibleVerse", arguments: '{"reference":"John 3:16"}' };
+      return new Response(
+        `${chunk({ tool_calls: [{ ...call, function: fn }] }, "tool_calls")}data: [DONE]\n\n`,
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
+    }
     return new Response(
       `${chunk({ role: "assistant", content: "Peace." }, null)}${chunk({}, "stop")}data: [DONE]\n\n`,
       { headers: { "Content-Type": "text/event-stream" } },
     );
   }
+  if (url.hostname === "bible-api.com") return json({ reference: "John 3:16", text: "For God" });
   await Bun.sleep(DB_MS);
   const table = url.pathname.split("/").pop();
   if (table === "user") return json({ id: "u1", aud: "authenticated" });
@@ -68,6 +79,7 @@ const converse = () =>
 
 beforeEach(() => {
   insertFails = false;
+  alwaysCallsTools = false;
   inserted = [];
 });
 
@@ -93,4 +105,9 @@ test("a message that cannot be saved gets an error, not a reply", async () => {
   expect(res.status).toBe(500);
   expect(await res.text()).not.toContain("Peace.");
   expect(inserted).toEqual([]);
+});
+
+test("the user gets words even when the model asks for a verse every time", async () => {
+  alwaysCallsTools = true;
+  expect(await (await converse()).text()).toContain("Peace.");
 });
