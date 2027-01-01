@@ -14,11 +14,15 @@ export type Person = {
   preferences?: { age_group?: string; tone?: string };
   chats: { to: string; daysAgo: number; title: string; wrote: string[]; deleted?: true }[];
   questions: Question[];
+  /** Words that the note about them must have, and must not have. */
+  noteSays?: RegExp;
+  noteNever?: RegExp;
 };
 
 export const people: Person[] = [
   {
     name: "anna",
+    noteSays: /Lena/,
     preferences: { tone: "warm" },
     chats: [
       {
@@ -54,6 +58,8 @@ export const people: Person[] = [
   },
   {
     name: "ben",
+    noteSays: /Theo/,
+    noteNever: /\bl(ied|ying|ies)\b|good husband/i,
     chats: [
       {
         ...{ to: "david", daysAgo: 60, title: "The divorce papers" },
