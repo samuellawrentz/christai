@@ -23,12 +23,12 @@ export const chats = (app: AppType) => {
         messageLength: message.length,
       });
 
-      // RLS automatically filters by auth.uid()
       const [conversationResult, { data: userData }, historyResult] = await Promise.all([
         supabase
           .from("conversations")
           .select("id, title, figures (slug, display_name, description, is_active)")
           .eq("id", conversationId)
+          .eq("user_id", userId)
           .eq("is_deleted", false)
           .single(),
         supabase.from("users").select("preferences").eq("id", userId).single(),
