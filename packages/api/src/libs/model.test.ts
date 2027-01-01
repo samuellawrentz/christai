@@ -10,13 +10,18 @@ afterEach(() => {
 const chunk = (content: string, finish_reason: string | null = null) =>
   `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason }] })}\n\n`;
 
-function answerFrom(pieces: Uint8Array[], onFinish = async (_: { text: string }) => {}) {
-  globalThis.fetch = (async () =>
+function answerFrom(
+  pieces: Uint8Array[],
+  onFinish = async (_: { text: string }) => {},
+  abort = new AbortController(),
+) {
+  globalThis.fetch = (async (_: string, init: RequestInit) =>
     new Response(
       new ReadableStream({
         start(out) {
           for (const piece of pieces) out.enqueue(piece);
-          out.close();
+          if (pieces.length) out.close();
+          init.signal!.addEventListener("abort", () => out.error(init.signal!.reason));
         },
       }),
     )) as unknown as typeof fetch;
@@ -24,7 +29,7 @@ function answerFrom(pieces: Uint8Array[], onFinish = async (_: { text: string })
     request: { model: "m", messages: [], max_tokens: 1, temperature: 0 },
     tools: {},
     maxSteps: 1,
-    abort: new AbortController(),
+    abort,
     onFinish,
     onError: (error) => {
       throw error;

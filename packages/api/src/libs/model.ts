@@ -1,10 +1,12 @@
+import { log } from "./logger";
+
 const CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MAX_TRIES = 3;
 const SEND_EVERY_MS = 100;
 const READ_BYTES = 3000;
 
 /** Chats are personal: only hosts that neither keep prompts nor train on them. */
-export const PRIVATE_HOSTS = { data_collection: "deny", zdr: true } as const;
+const PRIVATE_HOSTS = { data_collection: "deny", zdr: true };
 
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type Message =
@@ -22,7 +24,7 @@ export type ModelRequest = {
 
 export type ChatTool = {
   description: string;
-  parameters: object;
+  parameters: { type: "object"; properties: object; required?: string[] };
   // biome-ignore lint/suspicious/noExplicitAny: the model writes the input
   execute: (input: any, options?: unknown) => Promise<unknown>;
 };
@@ -71,15 +73,16 @@ type WorkerReader = ReadableStreamBYOBReader & {
   readAtLeast(bytes: number, view: Uint8Array): Promise<{ done: boolean; value?: Uint8Array }>;
 };
 
-/** On Cloudflare each read costs CPU time, so after the first piece it waits for about ten words. */
-async function* readPieces(body: ReadableStream<Uint8Array>) {
+/** On Cloudflare each read costs CPU time, so after the first words it waits for about ten more. */
+async function* readPieces(body: ReadableStream<Uint8Array>, hasWords: () => boolean) {
   const isWorker =
     typeof ReadableStreamBYOBReader !== "undefined" &&
     "readAtLeast" in ReadableStreamBYOBReader.prototype;
   if (!isWorker) return yield* body;
 
   const reader = body.getReader({ mode: "byob" }) as WorkerReader;
-  for (let bytes = 1; ; bytes = READ_BYTES) {
+  while (true) {
+    const bytes = hasWords() ? READ_BYTES : 1;
     const { done, value } = await reader.readAtLeast(bytes, new Uint8Array(4 * READ_BYTES));
     if (value?.length) yield value;
     if (done) return;
@@ -120,7 +123,7 @@ async function readStep(res: Response, onText: (words: string) => void) {
     sentAt = Date.now();
   };
 
-  for await (const bytes of readPieces(res.body!)) {
+  for await (const bytes of readPieces(res.body!, () => !!text)) {
     rest += decoder.decode(bytes, { stream: true });
     const lines = rest.split("\n");
     rest = lines.pop() ?? "";
@@ -136,8 +139,13 @@ async function readStep(res: Response, onText: (words: string) => void) {
 async function runTool(tools: Record<string, ChatTool>, call: ToolCall): Promise<Message> {
   let output: unknown;
   try {
-    output = await tools[call.function.name]!.execute(JSON.parse(call.function.arguments || "{}"));
-  } catch {
+    const { parameters, execute } = tools[call.function.name]!;
+    const input = JSON.parse(call.function.arguments || "{}");
+    const missing = parameters.required?.find((name) => typeof input[name] !== "string");
+    if (missing) throw new Error(`No ${missing}`);
+    output = await execute(input);
+  } catch (error) {
+    log.tools.error("Tool call did not work", { tool: call.function.name, error: String(error) });
     output = { error: true, message: "This tool call did not work" };
   }
   return { role: "tool", tool_call_id: call.id, content: JSON.stringify(output) };
@@ -172,15 +180,20 @@ export function streamAnswer(options: {
       steps++;
       const id = `text-${steps}`;
       send({ type: "start-step" });
-      send({ type: "text-start", id });
       // Without "none" the model can spend every step on tools and the reply stays empty.
       const tool_choice = steps === maxSteps ? "none" : "auto";
       const res = await askModel(
         { ...request, messages, tools: toolList, tool_choice, stream: true },
         abort.signal,
       );
-      const step = await readStep(res, (delta) => send({ type: "text-delta", id, delta }));
-      send({ type: "text-end", id });
+      // The app shows that it waits until "text-start", so that goes out with the first words.
+      let started = false;
+      const step = await readStep(res, (delta) => {
+        if (!started) send({ type: "text-start", id });
+        started = true;
+        send({ type: "text-delta", id, delta });
+      });
+      if (started) send({ type: "text-end", id });
       send({ type: "finish-step" });
       tokens = step.tokens;
       if (step.text.trim()) texts.push(step.text.trim());
@@ -203,7 +216,7 @@ export function streamAnswer(options: {
         await answer(send);
         send({ type: "finish", finishReason: "stop" });
       } catch (error) {
-        if (abort.signal.aborted) return;
+        if (abort.signal.aborted) return out.error(error);
         options.onError(error);
         abort.abort();
         send({ type: "error", errorText: "The answer broke off" });
