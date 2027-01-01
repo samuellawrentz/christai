@@ -27,7 +27,7 @@ const tables: Tables = {
     message(
       "old",
       "anna",
-      `${"x".repeat(500)} She lives in Lisbon. ${"y".repeat(500)}`,
+      `${"x".repeat(500)} My mom lives in Lisbon. ${"y".repeat(500)}`,
       "2026-12-01",
     ),
     message("gone", "anna", "deleted words about my boss", "2027-01-03"),
@@ -89,16 +89,21 @@ test("a search finds only what this user wrote, in chats that are not deleted", 
 test("the message with the most words comes first, cut around the longest word", async () => {
   const { found } = await search("is lives lisbon boss");
   expect(found!.map(({ userWrote }) => userWrote)).toEqual([
-    expect.stringMatching(/^\.\.\.x+ She lives in Lisbon\. y+\.\.\.$/),
+    expect.stringMatching(/^\.\.\.x+ My mom lives in Lisbon\. y+\.\.\.$/),
     "My boss shouts.",
   ]);
+});
+
+test("a short word is searched too", async () => {
+  const { found } = await search("mother mom");
+  expect(found).toHaveLength(1);
 });
 
 test("words from the model cannot change the filter", async () => {
   await search("boss*,user_id.eq.ben),or=(role a% sister");
   const filter = asked.find(({ search }) => search.includes("&or="))!.searchParams;
   expect(filter.get("user_id")).toBe("eq.anna");
-  const words = ["boss", "user", "role", "sister"];
+  const words = ["boss", "user", "id", "eq", "ben"];
   expect(filter.getAll("or")).toEqual([`(${words.map((w) => `content.ilike.*${w}*`).join()})`]);
 });
 
