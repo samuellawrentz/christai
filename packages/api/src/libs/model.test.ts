@@ -1,0 +1,60 @@
+import { afterEach, expect, test } from "bun:test";
+import { parseJsonEventStream, readUIMessageStream, uiMessageChunkSchema } from "ai";
+import { streamAnswer } from "./model";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+
+const chunk = (content: string, finish_reason: string | null = null) =>
+  `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason }] })}\n\n`;
+
+function answerFrom(pieces: Uint8Array[], onFinish = async (_: { text: string }) => {}) {
+  globalThis.fetch = (async () =>
+    new Response(
+      new ReadableStream({
+        start(out) {
+          for (const piece of pieces) out.enqueue(piece);
+          out.close();
+        },
+      }),
+    )) as unknown as typeof fetch;
+  return streamAnswer({
+    request: { model: "m", messages: [], max_tokens: 1, temperature: 0 },
+    tools: {},
+    maxSteps: 1,
+    abort: new AbortController(),
+    onFinish,
+    onError: (error) => {
+      throw error;
+    },
+  });
+}
+
+test("the app's own reader gets every word, also when letters are cut between pieces", async () => {
+  const sent = `: OPENROUTER PROCESSING\n\n${chunk("Peace é")}${chunk(" 🕊 be")}${chunk(" with you", "stop")}data: [DONE]\n\n`;
+  const bytes = Array.from(new TextEncoder().encode(sent), (byte) => new Uint8Array([byte]));
+  let saved = "";
+  const res = answerFrom(bytes, async ({ text }) => {
+    saved = text;
+  });
+
+  const chunks = parseJsonEventStream({
+    stream: res.body!,
+    schema: uiMessageChunkSchema,
+  }).pipeThrough(
+    new TransformStream({
+      transform(part, out) {
+        if (!part.success) throw part.error;
+        out.enqueue(part.value);
+      },
+    }),
+  );
+  let shown = "";
+  for await (const message of readUIMessageStream({ stream: chunks })) {
+    shown = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+  }
+  expect(shown).toBe("Peace é 🕊 be with you");
+  expect(saved).toBe(shown);
+});
