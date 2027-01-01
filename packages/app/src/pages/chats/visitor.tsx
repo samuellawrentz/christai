@@ -21,6 +21,7 @@ import { Opening, TO_JESUS } from "@/components/opening";
 import { ChatLayout } from "@/layouts/chat-layout";
 import { api } from "@/lib/api";
 import { keepFirstChat, readAnswered, readFirstChats, type SignedMessage } from "@/lib/first-chats";
+import { tellNoAnswer } from "@/lib/no-answer";
 import { startCheck } from "@/lib/turnstile";
 import { refusedByGoogle } from "@/pages/auth/login";
 import { useAuth } from "@/shared/hooks/use-auth";
@@ -112,10 +113,15 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     httpStatus.current = 0;
     keepFirstChat(slug, { before, draft: typed || text });
     await chat.sendMessage({ text });
+    const signed = chat.messages.at(-1)?.metadata;
+    const reason = chat.error?.message ?? "";
+    // A refusal by the API is not a fault. The check can also fail here, before anything is sent.
+    if (!signed && !(httpStatus.current && REASONS[reason])) {
+      tellNoAnswer("visitor", reason === "check" ? "check" : httpStatus.current);
+    }
     // A late answer must not replace what the visitor writes when they come back.
     if (left.current) return;
 
-    const signed = chat.messages.at(-1)?.metadata;
     // Not earlier: the check can show a box, which would push the answer up while it is being read.
     if (signed && chat.messages.length >= FREE_ANSWERS * 2) check.current?.stop();
     else check.current?.again();
@@ -124,8 +130,7 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     chat.messages = earlier;
     setInput(typed || text);
     setProblem(
-      REASONS[chat.error?.message ?? ""] ??
-        `No answer came back. Send it again. (Code ${httpStatus.current})`,
+      REASONS[reason] ?? `No answer came back. Send it again. (Code ${httpStatus.current})`,
     );
   };
 
