@@ -4,7 +4,8 @@
   "compatibility_date": "2026-12-01",
   "preview_urls": true,
   "routes": [{ "pattern": "api.talktojesustoday.com", "custom_domain": true }],
-  "compatibility_flags": ["nodejs_compat"],
+  // global_fetch_strictly_public: the daily check calls this Worker at its public address.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Deploy counter/ once before this. The endpoint for visitors needs two secrets, else it is off:
   // PUBLIC_OPENROUTER_API_KEY and TURNSTILE_SECRET_KEY.
   "durable_objects": {

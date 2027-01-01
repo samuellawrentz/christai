@@ -1,42 +1,60 @@
-import { afterEach, expect, test } from "bun:test";
-import { app } from "./app";
-import { findProblems } from "./daily-check";
+import { afterAll, beforeEach, expect, test } from "bun:test";
+
+process.env.SUPABASE_URL = "http://supabase.test";
+process.env.SUPABASE_ANON_KEY = "anon";
+
+const { app } = await import("./app");
+const { default: worker } = await import("./worker");
+
+const words = (content: string) => () => Response.json({ choices: [{ message: { content } }] });
+let answer: () => Response;
+let preflight: (req: Request) => Promise<Response>;
+let mails: { to: string; text: string }[];
 
 const realFetch = globalThis.fetch;
-afterEach(() => {
+globalThis.fetch = (async (url: string, init: RequestInit) =>
+  new URL(url).hostname === "openrouter.ai"
+    ? answer()
+    : preflight(new Request(url, init))) as unknown as typeof fetch;
+afterAll(() => {
   globalThis.fetch = realFetch;
 });
-
-/** Preflights go to the real app, the model is a stand-in. */
-function setUp(answer: () => Response, preflight = (req: Request) => app.handle(req)) {
-  globalThis.fetch = (async (url: string, init: RequestInit) =>
-    url.startsWith("https://openrouter.ai/")
-      ? answer()
-      : preflight(new Request(url, init))) as unknown as typeof fetch;
-}
-const words = (content: string) => () => Response.json({ choices: [{ message: { content } }] });
-
-test("finds no problem when the model answers and the app allows User-Agent", async () => {
-  setUp(words("Moses led Israel out of Egypt."));
-  expect(await findProblems()).toEqual([]);
+beforeEach(() => {
+  answer = words("Moses led Israel out of Egypt.");
+  preflight = (req) => app.handle(req);
+  mails = [];
 });
 
-test("reports a refused model key", async () => {
-  setUp(() => new Response(null, { status: 401 }));
-  expect(await findProblems()).toEqual(["AI answer: Model answered 401"]);
+const runCheck = () =>
+  worker.scheduled(null, {
+    ALERT_EMAIL: "owner@example.com",
+    EMAIL: { send: async (mail) => mails.push(mail) },
+  });
+
+test("sends no mail when the model answers and the app allows User-Agent", async () => {
+  await runCheck();
+  expect(mails).toEqual([]);
 });
 
-test("reports an answer without words", async () => {
-  setUp(words(" "));
-  expect(await findProblems()).toEqual(["AI answer: The model sent no words"]);
+test("mails a refused model key", async () => {
+  answer = () => new Response(null, { status: 401 });
+  await runCheck();
+  expect(mails).toMatchObject([{ to: "owner@example.com", text: "AI answer: Model answered 401" }]);
 });
 
-test("reports each chat route that does not allow User-Agent", async () => {
-  setUp(words("Moses."), async (req) => {
+test("mails an answer without words", async () => {
+  answer = words(" ");
+  await runCheck();
+  expect(mails).toMatchObject([{ text: "AI answer: The model sent no words" }]);
+});
+
+test("mails each chat route that does not allow User-Agent", async () => {
+  preflight = async (req) => {
     const res = await app.handle(req);
     res.headers.set("access-control-allow-headers", "Content-Type, Authorization");
     return res;
-  });
-  const problems = await findProblems();
-  expect(problems.map((line) => line.split(":")[0])).toEqual(["/public/chat", "/chats/converse"]);
+  };
+  await runCheck();
+  expect(mails).toHaveLength(1);
+  expect(mails[0]?.text).toMatch(/^\/public\/chat: .*\n\/chats\/converse: .*$/);
 });
