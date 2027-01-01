@@ -26,25 +26,25 @@ afterAll(() => {
   setSystemTime();
 });
 
-test("one address gets 20 messages a day, everyone together 120, and the next day starts new", async () => {
+test("one address gets 20 messages a day, everyone together 1000, and the next day starts new", async () => {
   for (let i = 0; i < 20; i++) expect(await send("home")).toBe("ok");
   expect(await send("home")).toBe("address");
-  for (let i = 0; i < 100; i++) expect(await send(`phone ${i}`)).toBe("ok");
+  for (let i = 0; i < 980; i++) expect(await send(`phone ${i}`)).toBe("ok");
   expect(await send("one more")).toBe("day");
 
   setSystemTime(new Date("2027-01-03T00:00:00Z"));
   expect(await send("home")).toBe("ok");
 });
 
-test("ten messages in one minute are the most at once", async () => {
-  for (let i = 0; i < 10; i++) expect(await send(`phone ${i}`, 1)).toBe("ok");
+test("sixty messages are the most in one minute", async () => {
+  for (let i = 0; i < 60; i++) expect(await send(`phone ${i}`, 0.25)).toBe("ok");
   expect(await send("one more", 1)).toBe("busy");
   expect(await send("one more", 60)).toBe("ok");
 });
 
-test("midnight does not open a second ten", async () => {
+test("midnight does not open a second sixty", async () => {
   setSystemTime(new Date("2027-01-02T23:59:40Z"));
-  for (let i = 0; i < 10; i++) expect(await send(`phone ${i}`, 1)).toBe("ok");
+  for (let i = 0; i < 60; i++) expect(await send(`phone ${i}`, 0.25)).toBe("ok");
   await counter.alarm();
   expect(await send("one more", 15)).toBe("busy");
 });

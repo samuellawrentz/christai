@@ -1,9 +1,9 @@
-// A little below what the key for visitors can pay for in a day.
-const PER_DAY = 120;
+// A message costs about $0.0002: the limit of $1 a day on the key for visitors is well above this.
+const PER_DAY = 1000;
 // Many phones can share one address.
 const PER_ADDRESS = 20;
-// Members use the same OpenRouter account, which limits how much runs at once.
-const PER_MINUTE = 10;
+// OpenRouter holds money for each running answer, from one balance that members use too.
+const PER_MINUTE = 60;
 const DAY_MS = 86_400_000;
 
 export type Counts = {
