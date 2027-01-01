@@ -1,13 +1,20 @@
 ---
 import Mark from '../Mark.astro';
 import { APP_URL } from '../../brand';
+
+interface Props {
+  slug?: string;
+  name?: string;
+  source?: string;
+}
+const { slug = 'jesus', name = 'Jesus', source = 'final_cta' } = Astro.props;
 ---
 
 <section class="closing">
   <Mark />
   <div>
     <h2>Say the first thing on your mind</h2>
-    <a class="btn" href={`${APP_URL}/chats/new/jesus`} onclick="if(window.gtag){gtag('event', 'sign_up', {source: 'final_cta'});}">Talk to Jesus</a>
+    <a class="btn" href={`${APP_URL}/chats/new/${slug}`} data-source={source} onclick="if(window.gtag){gtag('event', 'sign_up', {source: this.dataset.source});}">Talk to {name}</a>
   </div>
 </section>
 

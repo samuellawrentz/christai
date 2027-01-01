@@ -19,9 +19,9 @@ export interface Props {
 
 const { title, description, image, url, showHero = false, faqSchema } = Astro.props;
 const canonicalUrl = new URL(url || Astro.url.pathname, Astro.site).href;
-const siteUrl = new URL(Astro.request.url).origin;
+const siteUrl = Astro.site!.origin;
 const defaultDescription = "Chat with 14 biblical figures including Jesus, Moses, David, and Paul. AI-powered conversations for spiritual guidance and biblical wisdom.";
-const defaultImage = "/og_image.png";
+const shareImage = new URL(image || "/og_image.png", Astro.site).href;
 
 const figures = [
   "Jesus Christ", "Moses", "King David", "Paul", "Mary", "Abraham", "Peter",
@@ -87,7 +87,7 @@ const faqPageSchema = faqSchema ? {
   <meta property="og:url" content={canonicalUrl}>
   <meta property="og:title" content={title}>
   <meta property="og:description" content={description || defaultDescription}>
-  <meta property="og:image" content={image || defaultImage}>
+  <meta property="og:image" content={shareImage}>
   <meta property="og:site_name" content={BRAND}>
 
   <!-- Twitter -->
@@ -95,7 +95,7 @@ const faqPageSchema = faqSchema ? {
   <meta property="twitter:url" content={canonicalUrl}>
   <meta property="twitter:title" content={title}>
   <meta property="twitter:description" content={description || defaultDescription}>
-  <meta property="twitter:image" content={image || defaultImage}>
+  <meta property="twitter:image" content={shareImage}>
 
   <!-- Fonts -->
   <link rel="preload" href="/fonts/texturina.woff2" as="font" type="font/woff2" crossorigin>

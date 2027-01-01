@@ -1,23 +1,76 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import FeaturesHero from '../components/sections/FeaturesHero.astro';
-import CoreFeatures from '../components/sections/CoreFeatures.astro';
-import FigureShowcase from '../components/sections/FigureShowcase.astro';
-import FeaturesCTA from '../components/sections/FeaturesCTA.astro';
+import Closing from '../components/sections/Closing.astro';
 import Footer from '../components/sections/Footer.astro';
+import { BRAND } from '../brand';
+import { people } from '../people';
 ---
 
 <BaseLayout
-  title="Features - ChristianAI | Christian AI for Ministry & Talk to God"
-  description="Discover how Christian AI enhances ministry. Talk to God through biblical conversations, AI-powered spiritual guidance, personalized experiences, and more. Explore features designed for modern Christian faith."
-  image="/og_image.png"
+  title={`Features | ${BRAND}`}
+  description="Talk to Jesus and 13 other people from the Bible. The AI looks up Bible passages, answers in the tone you choose, and keeps your conversations so you can go on later."
   url="/features/"
 >
-  <FeaturesHero />
   <main>
-    <CoreFeatures />
-    <FigureShowcase />
-    <FeaturesCTA />
+    <section class="features">
+      <h1>What you can do here</h1>
+      <div class="window">
+        <img src="/images/jesus-window.webp" alt="Jesus with open hands, standing above Jerusalem at sunrise" width="960" height="1280" />
+        <div class="blue">
+          <h2>Talk to Jesus, or to {people.length} others</h2>
+          <p>{people.map((p) => p.name).join(', ')}. Each one answers from their own story in the Bible.</p>
+          <a href="/#figures">Meet them</a>
+        </div>
+        <div class="lemon">
+          <h2>Get the verse, not only an opinion</h2>
+          <p>The AI can look up a passage while it answers, and search the Bible for a word or a subject. Ask it where something is written, then read it for yourself.</p>
+        </div>
+        <div class="sky">
+          <h2>Choose how they speak to you</h2>
+          <ul><li>Formal and reverent</li><li>Conversational</li><li>Warm and nurturing</li></ul>
+          <p>You can also set your age group and your pronouns.</p>
+        </div>
+        <div class="green">
+          <h2>Stop, and come back later</h2>
+          <p>Your conversations are saved in your account and listed by date. Open an old one and go on from there.</p>
+        </div>
+        <div class="wall">
+          <h2>Start free</h2>
+          <p>It is free right now. Sign in with a Google account and write your first message.</p>
+        </div>
+      </div>
+    </section>
+    <Closing source="features" />
   </main>
   <Footer />
 </BaseLayout>
+
+<style>
+  .features { max-width: 84rem; margin: 0 auto; padding: 1.5rem 1.25rem 5rem; }
+  h1 { margin-bottom: 2rem; font-size: var(--step-5); font-weight: 800; line-height: 1; text-align: center; text-wrap: balance; }
+  /* One window: the gaps between the panes are the lead. */
+  .window { display: grid; gap: 6px; overflow: hidden; border: 6px solid var(--color-ink); border-radius: 50% 50% 0 0 / 9rem 9rem 0 0; background: var(--color-ink); }
+  .window img { width: 100%; height: 100%; aspect-ratio: 6 / 5; object-fit: cover; object-position: top; }
+  .window > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 0.9rem; padding: 2rem 1.5rem; }
+  h2 { max-width: 16ch; font-size: var(--step-3); font-weight: 800; line-height: 1.05; text-wrap: balance; }
+  p { max-width: 34rem; }
+  a { font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+  ul { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  li { padding: 0.5rem 1rem; border-radius: 1.2rem 1.2rem 1.2rem 0; background: #fff; }
+  .blue { background: var(--color-blue); color: #fff; }
+  .lemon { background: var(--color-lemon); }
+  .sky { background: var(--color-sky); }
+  .green { background: var(--color-green); color: #fff; }
+  .wall { background: var(--color-wall); }
+  @media (min-width: 900px) {
+    .features { padding: 2.5rem 2rem 7rem; }
+    .window { grid-template-columns: repeat(12, 1fr); gap: 8px; border-width: 8px; border-radius: 50% 50% 0 0 / 20rem 20rem 0 0; }
+    .window > div { min-height: 22rem; padding: 2.5rem; }
+    .window img { grid-column: span 5; height: 36rem; }
+    .window > .blue { grid-column: span 7; }
+    .window > .lemon { grid-column: span 7; }
+    .window > .sky { grid-column: span 5; }
+    .window > .green { grid-column: span 5; }
+    .window > .wall { grid-column: span 7; }
+  }
+</style>
