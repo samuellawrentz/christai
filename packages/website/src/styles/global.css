@@ -1,12 +1,6 @@
 @import "@christianai/ui/styles.css";
 @import "./markdown.css";
 
-/* ============================================================
-   ChristianAI — Sacred Editorial Design System
-   A warm, reverent, gold-leaf aesthetic. Parchment & ink,
-   illuminated-manuscript motifs, generous typographic rhythm.
-   ============================================================ */
-
 @font-face {
   font-family: 'Texturina';
   src: url('/fonts/texturina.woff2') format('woff2');
@@ -27,40 +21,9 @@
   --color-green: #2c6b56;
   --color-sky: #e3eaf1;
 
-  /* Surfaces */
-  --color-parchment: #fafbfc;
-  --color-parchment-deep: #eef2f6;
-  --color-cream: #ffffff;
-  --color-ink: #1a2740;
-  --color-ink-soft: #27364f;
-
-  /* Gold leaf spectrum */
-  --color-ochre: #264a8a;
-  --color-ochre-dark: #264a8a;
-  --color-ochre-light: #f0cd78;
-  --color-gold: #f0cd78;
-  --color-gold-bright: #f5dca0;
-
-  /* Accents */
-  --color-terracotta: #2c6b56;
-  --color-forest: #2c6b56;
-  --color-stone: #56617a;
-  --color-warm-gray: #3c4860;
-  --color-soft: #3c4860;
   --color-wall: #fafbfc;
-
-  /* Signature gradients */
-  --gradient-sacred: linear-gradient(135deg, var(--color-gold) 0%, var(--color-ochre-dark) 55%, var(--color-terracotta) 120%);
-  --gradient-gold: linear-gradient(115deg, var(--color-gold-bright), var(--color-ochre-light) 45%, var(--color-gold));
-  --gradient-leaf: linear-gradient(135deg, #f2dda0 0%, #c4a35a 40%, #9a7d3a 100%);
-
-  /* Elevation — warm-tinted */
-  --shadow-soft: 0 4px 30px rgba(40, 30, 18, 0.10);
-  --shadow-lifted: 0 24px 70px rgba(30, 22, 12, 0.22);
-  --shadow-gold: 0 18px 50px rgba(154, 125, 58, 0.30);
-
-  /* Rhythm */
-  --ease-sacred: cubic-bezier(0.19, 1, 0.22, 1);
+  --color-ink: #1a2740;
+  --color-soft: #3c4860;
 
   /* Fluid type scale */
   --step--1: clamp(0.83rem, 0.79rem + 0.18vw, 0.95rem);
@@ -79,7 +42,7 @@ html {
 body {
   font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   color: var(--color-ink);
-  background: var(--color-parchment);
+  background: var(--color-wall);
   font-size: var(--step-0);
   line-height: 1.55;
 }
@@ -116,119 +79,9 @@ h1, h2, h3, h4, h5, h6 {
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible {
-  outline: 2px solid var(--color-ochre);
+  outline: 2px solid var(--color-blue);
   outline-offset: 3px;
   border-radius: 2px;
-}
-
-/* ---- Buttons -------------------------------------------------- */
-.btn-sacred {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--gradient-leaf);
-  color: var(--color-ink);
-  font-family: 'Texturina', Georgia, serif;
-  font-size: 1.075rem;
-  letter-spacing: 0.01em;
-  padding: 0.95rem 2.4rem;
-  border-radius: 2px;
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  border: none;
-  cursor: pointer;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, var(--shadow-gold);
-  transition: transform 0.35s var(--ease-sacred), box-shadow 0.35s var(--ease-sacred);
-}
-
-.btn-sacred::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.55) 0%, transparent 45%);
-  transform: translateX(-120%);
-  transition: transform 0.6s var(--ease-sacred);
-}
-
-.btn-sacred:hover::before {
-  transform: translateX(120%);
-}
-
-.btn-sacred:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 22px 60px rgba(154, 125, 58, 0.42);
-}
-
-/* Ghost / secondary button */
-.btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-family: 'Texturina', Georgia, serif;
-  font-size: 1.075rem;
-  padding: 0.95rem 2rem;
-  border: 1px solid var(--color-ochre);
-  border-radius: 2px;
-  background: transparent;
-  color: var(--color-ink);
-  cursor: pointer;
-  transition: background 0.4s var(--ease-sacred), color 0.4s var(--ease-sacred), border-color 0.4s var(--ease-sacred), transform 0.4s var(--ease-sacred);
-}
-
-.btn-ghost:hover {
-  background: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-cream);
-  transform: translateY(-3px);
-}
-
-.btn-ghost--light {
-  color: #fff;
-  border-color: rgba(231, 205, 134, 0.5);
-}
-
-.btn-ghost--light:hover {
-  background: var(--color-gold);
-  border-color: var(--color-gold);
-  color: var(--color-ink);
-}
-
-/* ---- Ornamental corners --------------------------------------- */
-.ornament-corners {
-  position: relative;
-}
-
-.ornament-corners::before,
-.ornament-corners::after {
-  content: '';
-  position: absolute;
-  width: 28px;
-  height: 28px;
-  border-color: var(--color-ochre);
-  border-style: solid;
-  opacity: 0.6;
-  transition: opacity 0.4s ease, width 0.4s ease, height 0.4s ease;
-}
-
-.ornament-corners::before {
-  top: 10px;
-  left: 10px;
-  border-width: 1px 0 0 1px;
-}
-
-.ornament-corners::after {
-  bottom: 10px;
-  right: 10px;
-  border-width: 0 1px 1px 0;
-}
-
-.ornament-corners:hover::before,
-.ornament-corners:hover::after {
-  opacity: 1;
-  width: 34px;
-  height: 34px;
 }
 
 /* ---- Legal pages --------------------------------------------- */
@@ -256,39 +109,15 @@ summary:focus-visible {
 .editorial-toc li { margin-bottom: 0.4rem; }
 .editorial-toc a:hover { text-decoration: underline; }
 
-/* ---- Hide scrollbar for horizontal scroll --------------------- */
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
-/* Keep section content above the fixed grain layer */
-body > * {
-  position: relative;
-  z-index: 1;
-}
-
 /* ---- Reduced motion ------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .animate-fade-in,
-  .stagger-children > * {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
+  html { scroll-behavior: auto; }
 
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
