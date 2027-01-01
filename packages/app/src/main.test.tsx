@@ -21,6 +21,8 @@ const chats = [old];
 const sent: string[] = [];
 const firstChats: string[] = [];
 let firstChatStatus = 200;
+let refusal = "";
+let cookies: string | undefined;
 let saved: object[] = [];
 let messagesFail = false;
 let messagesWait: Promise<void> | undefined;
@@ -57,8 +59,10 @@ async function answer(path: string, init?: RequestInit) {
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
-  if (path === "/chats/converse") {
+  if (path === "/public/chat" && refusal) return new Response(refusal, { status: 429 });
+  if (path === "/chats/converse" || path === "/public/chat") {
     sent.push(init?.body as string);
+    cookies = init?.credentials;
     return new Response(
       new ReadableStream({
         start(stream) {
@@ -289,13 +293,13 @@ test("sign-out clears the chats from memory", async () => {
   expect(queryClient.getQueriesData({ queryKey: ["conversations", chat.id] })).toBeEmpty();
 });
 
+const visit = (path: string) => {
+  history.pushState(null, "", path);
+  fireEvent(window, new PopStateEvent("popstate"));
+};
+
 test("an unknown address leads to the sign-in page, and to the chat when signed in", async () => {
   const user = { id: "new" } as User;
-  const visit = (path: string) => {
-    history.pushState(null, "", path);
-    fireEvent(window, new PopStateEvent("popstate"));
-  };
-
   visit("/login");
   await screen.findByRole("button", { name: "Continue with Google" });
   expect(location.pathname).toBe("/");
@@ -416,4 +420,104 @@ test("only the browsers inside other apps get the hint about Google", async () =
   expect(refusedByGoogle(`${android}; wv) Chrome/140.0 Mobile Safari/537.36`)).toBe(true);
   expect(refusedByGoogle(`${iPhone} Version/18.0 Mobile/15E148 Safari/604.1`)).toBe(false);
   expect(refusedByGoogle(`${android}) Chrome/140.0 Mobile Safari/537.36`)).toBe(false);
+});
+
+const openAsVisitor = async (waiting = {}) => {
+  let checks = 0;
+  let passed: (token: string) => void;
+  const check = () => queueMicrotask(() => passed(`token ${++checks}`));
+  window.turnstile = {
+    render(_box, { callback }) {
+      passed = callback as typeof passed;
+      check();
+      return "widget";
+    },
+    reset: check,
+    remove() {},
+  };
+  process.env.VITE_TURNSTILE_SITE_KEY = "site";
+  useAuthStore.setState({ user: null });
+  visit("/");
+  await screen.findByRole("button", { name: "Continue with Google" });
+  sessionStorage.setItem("first-chats", JSON.stringify(waiting));
+  visit("/chats/new/jesus");
+  await screen.findByRole("link", { name: "Sign in" });
+};
+const signed = (messages: number) => ({
+  chat: JSON.stringify({
+    slug: "jesus",
+    messages: Array.from({ length: messages }, (_, i) => ({
+      role: i % 2 ? "assistant" : "user",
+      content: `line ${i}`,
+    })),
+  }),
+  proof: `proof ${messages}`,
+});
+const answerVisitor = async (text: string, messages: number) => {
+  modelSends(
+    { type: "start" },
+    { type: "text-start", id: "t" },
+    words(text),
+    { type: "text-end", id: "t" },
+    { type: "finish", messageMetadata: signed(messages) },
+  );
+  connectionEnds();
+  await screen.findByText(text);
+  await waitFor(() => expect(sessionStorage.getItem("first-chats")).toContain(`proof ${messages}`));
+};
+
+test("a visitor gets two answers, then signs in to go on", async () => {
+  await openAsVisitor();
+  await write("I am tired.");
+  expect(JSON.parse(sent.at(-1)!)).toEqual({
+    slug: "jesus",
+    message: "I am tired.",
+    token: "token 1",
+  });
+  expect(cookies).toBe("include");
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox").readOnly).toBe(true);
+  await answerVisitor("Come to me.", 2);
+
+  await write("And tomorrow?");
+  expect(JSON.parse(sent.at(-1)!)).toMatchObject({ before: signed(2), token: "token 2" });
+  expect(screen.queryByText(/Sign in to keep talking/)).toBeNull();
+  await answerVisitor("Do not worry.", 4);
+
+  await screen.findByText("Sign in to keep talking. Your messages come with you.");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(JSON.parse(sessionStorage.getItem("first-chats")!)).toEqual({
+    jesus: { before: signed(4) },
+  });
+});
+
+test("a message that gets no answer goes back to the field, and waits there after sign-in", async () => {
+  await openAsVisitor();
+  await write("Are you there?");
+  connectionBreaks();
+  await screen.findByText("No answer came back. Send it again.");
+  await draftShown("Are you there?");
+
+  refusal = "day";
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText(/Today’s free messages are used up/);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Are you here?" } });
+
+  signIn();
+  useAuthStore.setState({ user: { id: "new" } as User });
+  await screen.findByRole("link", { name: /Old chat/ });
+  await draftShown("Are you here?");
+});
+
+test("a visitor who reloads sees the answered messages again", async () => {
+  await openAsVisitor({ jesus: { before: signed(2) } });
+  await screen.findByText("line 1");
+});
+
+test("sign-out does not show the page of a visitor with the old text", async () => {
+  await openAsVisitor({ jesus: { draft: "My secret" } });
+  useAuthStore.setState({ user: { id: "new" } as User });
+  await screen.findByRole("link", { name: /Old chat/ });
+  useAuthStore.setState({ user: null });
+  await screen.findByRole("heading", { name: "Talk to Jesus" });
+  expect(location.pathname).toBe("/");
 });
