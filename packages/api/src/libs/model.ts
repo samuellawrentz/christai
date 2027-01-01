@@ -8,6 +8,13 @@ const READ_BYTES = 3000;
 /** Chats are personal: only hosts that neither keep prompts nor train on them. */
 const PRIVATE_HOSTS = { data_collection: "deny", zdr: true };
 
+/** Without this the model often starts again after a lookup, and the person reads the same verse twice. */
+const GO_ON: Message = {
+  role: "system",
+  content:
+    "The person already reads what you wrote above, but they do not see the verses you looked up. Write only what comes next: quote what helps from those verses with book, chapter and verse, then finish. No second greeting. Never write again a sentence, a picture or a verse that is above.",
+};
+
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type Message =
   | { role: "system" | "user" | "assistant"; content: string; tool_calls?: ToolCall[] }
@@ -207,7 +214,13 @@ export function streamAnswer(options: {
       // Without "none" the model can spend every step on tools and the reply stays empty.
       const tool_choice = steps === maxSteps ? "none" : "auto";
       const res = await askModel(
-        { ...request, messages, tools: toolList, tool_choice, stream: true },
+        {
+          ...request,
+          messages: texts.length ? [...messages, GO_ON] : messages,
+          tools: toolList,
+          tool_choice,
+          stream: true,
+        },
         abort.signal,
         key,
       );
