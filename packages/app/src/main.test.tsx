@@ -247,6 +247,7 @@ test("the music plays until the user turns it off, and the app remembers that", 
   musicFails = false;
   showTab(false);
   fireEvent.click(document.body);
+  await Bun.sleep(5); // Time enough to load, if it tried.
   showTab(true);
   expect(music).toBe("stopped");
   fireEvent.click(document.body);
@@ -260,7 +261,11 @@ test("the music plays until the user turns it off, and the app remembers that", 
   expect(music).toBe("stopped");
   fireEvent.click(document.body);
   expect(music).toBe("stopped");
-  expect(localStorage.getItem("music")).toBe("off");
+  // What the next visit reads.
+  const reloaded: typeof import("./hooks/use-music") = await import(
+    `./hooks/use-music?${Date.now()}`
+  );
+  expect(reloaded.useMusic.getState().on).toBe(false);
 
   fireEvent.click(screen.getAllByRole("button", { name: "Turn music on" })[0] as HTMLElement);
   fireEvent.click(document.body);
