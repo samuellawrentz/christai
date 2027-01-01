@@ -139,18 +139,6 @@ export const chats = (app: AppType) => {
           // An answer without its question must not stay in the chat.
           if ((await savingUserMessage).error) return;
 
-          // The first try can still be running when the user asks again or writes on. So an answer
-          // is saved only while its question is the last message. shortcut: requests that cross
-          // within moments can still save twice, only a unique key in the database would stop that.
-          const { data: newest } = await supabase
-            .from("messages")
-            .select("role, content")
-            .eq("conversation_id", conversationId)
-            .order("timestamp", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          if (newest && (newest.role !== "user" || newest.content !== message)) return;
-
           const durationMs = Date.now() - startTime;
 
           log.chat.info("Conversation completed", {
@@ -164,6 +152,21 @@ export const chats = (app: AppType) => {
           // Save assistant message with retry and exponential backoff
           // .select().single() ensures RLS-blocked inserts surface as errors
           const saveAssistantMessage = async (attempt = 1, maxAttempts = 3): Promise<void> => {
+            // The first try can still be running when the user asks again or writes on. So an answer
+            // is saved only while its question is the last message. shortcut: requests that cross
+            // within moments can still save twice, only a unique key in the database would stop that.
+            const { data: newest } = await supabase
+              .from("messages")
+              .select("role, content")
+              .eq("conversation_id", conversationId)
+              .order("timestamp", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (newest && (newest.role !== "user" || newest.content !== message)) {
+              log.chat.info("Late answer not saved", { conversationId });
+              return;
+            }
+
             const { error } = await supabase
               .from("messages")
               .insert({

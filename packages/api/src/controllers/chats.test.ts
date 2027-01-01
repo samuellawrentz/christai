@@ -30,6 +30,7 @@ let modelStopped = false;
 let historyFails = false;
 let unanswered: string[] = [];
 let modelWait: Promise<void> | undefined;
+let writesOnWhileSaving = false;
 let breaksAfterOpening = false;
 let cutOff = false;
 let hostFails = false;
@@ -112,6 +113,11 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       await Bun.sleep(30); // fails while the model works
       return json({ message: "blocked by RLS", code: "42501" }, 403);
     }
+    if (writesOnWhileSaving && row.role === "assistant") {
+      writesOnWhileSaving = false;
+      inserted.push({ role: "user", content: "another question" });
+      return json({ message: "down" }, 500);
+    }
     inserted.push(row);
     return json({});
   }
@@ -138,6 +144,7 @@ const converse = (message = "new question") =>
 beforeEach(() => {
   unanswered = [];
   modelWait = undefined;
+  writesOnWhileSaving = false;
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
@@ -299,4 +306,11 @@ test("an answer that comes late, after the user asked again or wrote on, is not 
       "In time.",
     ]);
   }
+});
+
+test("an answer is not saved on the second attempt when the user wrote on meanwhile", async () => {
+  writesOnWhileSaving = true;
+  await (await converse()).text();
+  await Bun.sleep(600);
+  expect(inserted.map((m) => m.content)).toEqual(["new question", "another question"]);
 });
