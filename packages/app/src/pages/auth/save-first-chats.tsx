@@ -19,7 +19,7 @@ export function SaveFirstChats({ onDone }: { onDone: () => void }) {
     const save = async (slug: string, before: { chat: string; proof: string }, draft?: string) => {
       try {
         const { id } = await conversationsApi.saveFirst(before);
-        if (slug !== current) return keepFirstChat(slug, { draft });
+        if (current && slug !== current) return keepFirstChat(slug, { draft });
         keepFirstChat(slug, {});
         navigate(`/chats/${id}`, { replace: true, state: { initialMessage: draft } });
       } catch (error) {
