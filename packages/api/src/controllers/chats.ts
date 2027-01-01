@@ -7,8 +7,15 @@ import { generateConversationTitle } from "../services/title-generator";
 import { createBibleTools } from "../tools";
 
 const MODEL = "deepseek/deepseek-v4.1-flash-1214";
+export const ANSWER_SETTINGS = {
+  model: MODEL,
+  temperature: 0.8,
+  max_tokens: 1000,
+  reasoning: { enabled: false },
+  provider: { order: ["friendli", "fireworks"] },
+};
 const MESSAGE_HISTORY_LIMIT = 10;
-const MAX_STEPS = 3; // tool calls + final response
+export const MAX_STEPS = 3; // tool calls + final response
 
 export const chats = (app: AppType) => {
   return app.post(
@@ -108,14 +115,7 @@ export const chats = (app: AppType) => {
       const abort = new AbortController();
       const answer = streamAnswer({
         abort,
-        request: {
-          model: MODEL,
-          messages,
-          temperature: 0.8,
-          max_tokens: 1000,
-          reasoning: { enabled: false },
-          provider: { order: ["friendli", "fireworks"] },
-        },
+        request: { ...ANSWER_SETTINGS, messages },
         tools: bibleTools,
         maxSteps: MAX_STEPS,
         // Half an answer is not saved: it would stand in the way of asking again.
