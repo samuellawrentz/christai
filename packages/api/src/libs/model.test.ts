@@ -139,19 +139,15 @@ test("a reader of a stopped answer does not wait forever", async () => {
 });
 
 /** A model that says something and looks up a verse in every step until it may not. */
-function answerWithTools(toolArguments: string[]) {
+function answerWithTools(...pieces: [index: number, id: string, input: string][]) {
   const asked: { messages: object[]; tool_choice: string }[] = [];
   const looked: unknown[] = [];
   globalThis.fetch = (async (_: string, init: RequestInit) => {
     const body = JSON.parse(init.body as string);
     asked.push(body);
     if (body.tool_choice === "none") return new Response(chunk("Peace.", "stop"));
-    const calls = toolArguments.map((part, i) => {
-      const call = {
-        index: 0,
-        id: i ? "" : "c",
-        function: { name: i ? "" : "verse", arguments: part },
-      };
+    const calls = pieces.map(([index, id, input]) => {
+      const call = { index, id, function: { name: id && "verse", arguments: input } };
       return `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [call] } }] })}\n\n`;
     });
     return new Response(chunk("Let me look.") + calls.join("") + chunk("", "tool_calls"));
@@ -165,7 +161,9 @@ function answerWithTools(toolArguments: string[]) {
         parameters: { required: ["reference"] },
         execute: async (input) => {
           looked.push(input);
-          return { text: "For God" };
+          // The first lookup ends last.
+          if (input.reference === "John 3:16") await Bun.sleep(5);
+          return { text: `Text of ${input.reference}` };
         },
       },
     },
@@ -182,7 +180,10 @@ function answerWithTools(toolArguments: string[]) {
 }
 
 test("a verse lookup goes back to the model, and the words of each step stay", async () => {
-  const { res, asked, looked, saved } = answerWithTools(['{"refer', 'ence":"John 3:16"}']);
+  const { res, asked, looked, saved } = answerWithTools(
+    [0, "c", '{"refer'],
+    [0, "", 'ence":"John 3:16"}'],
+  );
   expect(await shownBy(res)).toBe("Let me look.Peace.");
   expect(saved()).toBe("Let me look.\n\nPeace.");
   expect(looked).toEqual([{ reference: "John 3:16" }]);
@@ -194,13 +195,28 @@ test("a verse lookup goes back to the model, and the words of each step stay", a
       content: "Let me look.",
       tool_calls: [{ id: "c", type: "function", function: call }],
     },
-    { role: "tool", tool_call_id: "c", content: '{"text":"For God"}' },
+    { role: "tool", tool_call_id: "c", content: '{"text":"Text of John 3:16"}' },
+  ]);
+});
+
+test("two lookups in one step each get their own verse", async () => {
+  const { res, asked, looked } = answerWithTools(
+    [0, "a", '{"reference":'],
+    [1, "b", '{"reference":"Psalm'],
+    [0, "", '"John 3:16"}'],
+    [1, "", ' 23:1"}'],
+  );
+  expect(await shownBy(res)).toBe("Let me look.Peace.");
+  expect(looked).toEqual([{ reference: "John 3:16" }, { reference: "Psalm 23:1" }]);
+  expect(asked[1]!.messages.slice(1)).toEqual([
+    { role: "tool", tool_call_id: "a", content: '{"text":"Text of John 3:16"}' },
+    { role: "tool", tool_call_id: "b", content: '{"text":"Text of Psalm 23:1"}' },
   ]);
 });
 
 test("broken lookup input goes back as an empty object, and the answer goes on", async () => {
   for (const input of ['{"refer', '"John 3:16"', "[]", "5", ""]) {
-    const { res, asked, looked } = answerWithTools([input]);
+    const { res, asked, looked } = answerWithTools([0, "c", input]);
     expect(await shownBy(res)).toBe("Let me look.Peace.");
     expect(looked).toEqual([]);
     expect(asked[1]!.messages).toMatchObject([
