@@ -7,7 +7,7 @@ export type UserPreferences = {
   // Only KJV is offered. The others are still in saved preferences and count as not set.
   bible_translation?: "NIV" | "ESV" | "KJV" | "NLT" | "MSG";
   theme?: "light" | "dark" | "system";
-  /** Not set means on. Only "on" switches it on again: an old copy without it does not. */
+  /** Not set means on. Only "on" switches it on again, and it is not saved. */
   memory?: "on" | "off";
   /** When the user last deleted the note about them. Older messages do not go into a new one. */
   memory_from?: string;
