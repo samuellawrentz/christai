@@ -13,13 +13,13 @@ export const useFreshNote = () => {
   useQuery({
     queryKey: [...NOTE_QUERY_KEY, user?.id],
     queryFn: async () => {
-      const { changed } = await usersApi.refreshNote();
+      // A failed try also counts for the hour: else each return to the app would ask again.
+      const { changed } = await usersApi.refreshNote().catch(() => ({ changed: false }));
       if (changed) queryClient.invalidateQueries({ queryKey: USER_QUERY_KEY });
       return changed;
     },
     enabled: !!user,
     staleTime: 60 * 60 * 1000,
-    retry: false,
   });
 };
 
