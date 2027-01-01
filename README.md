@@ -114,14 +114,14 @@ Husky + lint-staged automatically format and lint staged files before commit.
 
 ### Website
 ```env
-VITE_API_URL=https://api.christianai.world
+VITE_API_URL=https://api.talktojesustoday.com
 ```
 
 ### App
 ```env
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-VITE_API_URL=https://api.christianai.world
+VITE_API_URL=https://api.talktojesustoday.com
 ```
 
 ### API
