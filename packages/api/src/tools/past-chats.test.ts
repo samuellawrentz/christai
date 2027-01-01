@@ -24,7 +24,12 @@ const tables: Tables = {
     message(OPEN_CHAT, "anna", "my boss, in this chat", "2027-01-05"),
     message("job", "anna", "My boss shouts.", "2027-01-02"),
     { ...message("job", "anna", "Your boss is not your judge.", "2027-01-02"), role: "assistant" },
-    message("old", "anna", `${"x".repeat(500)} She is in Lisbon. ${"y".repeat(500)}`, "2026-12-01"),
+    message(
+      "old",
+      "anna",
+      `${"x".repeat(500)} She lives in Lisbon. ${"y".repeat(500)}`,
+      "2026-12-01",
+    ),
     message("gone", "anna", "deleted words about my boss", "2027-01-03"),
     message("his", "ben", "ben hates his boss", "2027-01-04"),
   ],
@@ -82,9 +87,9 @@ test("a search finds only what this user wrote, in chats that are not deleted", 
 });
 
 test("the message with the most words comes first, cut around the longest word", async () => {
-  const { found } = await search("is in lisbon boss");
+  const { found } = await search("is lives lisbon boss");
   expect(found!.map(({ userWrote }) => userWrote)).toEqual([
-    expect.stringMatching(/^\.\.\.x+ She is in Lisbon\. y+\.\.\.$/),
+    expect.stringMatching(/^\.\.\.x+ She lives in Lisbon\. y+\.\.\.$/),
     "My boss shouts.",
   ]);
 });
@@ -93,15 +98,17 @@ test("words from the model cannot change the filter", async () => {
   await search("boss*,user_id.eq.ben),or=(role a% sister");
   const filter = asked.find(({ search }) => search.includes("&or="))!.searchParams;
   expect(filter.get("user_id")).toBe("eq.anna");
-  const words = ["boss", "user", "id", "eq", "ben"];
+  const words = ["boss", "user", "role", "sister"];
   expect(filter.getAll("or")).toEqual([`(${words.map((w) => `content.ilike.*${w}*`).join()})`]);
 });
 
-test("a database that hangs holds an answer back for a second at most", async () => {
+test("a database that hangs does not hang the answer", async () => {
   hangs = true;
   const start = Date.now();
   expect(await past.titles()).toBe("");
   expect(Date.now() - start).toBeLessThan(1500);
+  await expect(search("boss")).rejects.toThrow("not searched");
+  expect(Date.now() - start).toBeLessThan(4500);
   hangs = false;
 });
 

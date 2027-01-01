@@ -5,11 +5,12 @@ import type { ChatTool } from "../libs/model";
 
 const MAX_TITLES = 10;
 const MAX_FOUND = 8;
-const MAX_READ = 20;
+// shortcut: a word that is in 50 newer messages hides an older one. Then ask for each word alone.
+const MAX_READ = 50;
 const MAX_WORDS = 5;
 const MAX_LENGTH = 300;
 const TITLES_MS = 1000;
-const SEARCH_MS = 5000;
+const SEARCH_MS = 3000;
 
 /** `figures` is empty when the person is no longer offered. */
 type Chat = { title: string | null; figures: { display_name: string } | null };
@@ -26,10 +27,12 @@ const cut = (text: string, words: string[]) => {
 };
 
 /** Only letters and digits: the words go into a filter, where a comma or a bracket has a meaning. */
-const searchWords = (words: string) =>
-  (words.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
-    .filter((word) => !/^[a-z]$/i.test(word))
-    .slice(0, MAX_WORDS);
+const searchWords = (input: string) => {
+  const words = input.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  // "is" or "her" is in almost every message.
+  const rare = words.filter((word) => !/^[a-z]{1,3}$/i.test(word));
+  return (rare.length ? rare : words).slice(0, MAX_WORDS);
+};
 
 export const mayRemember = ({ age_group, memory }: UserPreferences) =>
   age_group !== "child" && memory !== "off";
@@ -54,7 +57,7 @@ export function pastChats(supabase: SupabaseClient, userId: string, openChatId: 
     const list = data.map(({ title, created_at, last_message_at, figures }) => {
       const figure = figures as unknown as Chat["figures"];
       const who = figure ? `, with ${figure.display_name}` : "";
-      return `- ${day(last_message_at ?? created_at)}${who}: ${title ?? "no title"}`;
+      return `- ${day(last_message_at ?? created_at)}${who}: ${title?.replace(/\s+/g, " ").slice(0, 100) ?? "no title"}`;
     });
     return `
 
