@@ -1,5 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { t } from "elysia";
 import type { AppType } from "../app";
+import { sign, unpack } from "../services/first-chat";
+import { getFallbackTitle } from "../services/title-generator";
+
+const UNIQUE_VIOLATION = "23505";
 
 async function requireOwner(
   supabase: SupabaseClient,
@@ -69,6 +74,80 @@ export const conversations = (app: AppType) => {
 
       return conversation;
     })
+    .post(
+      "/conversations/first",
+      async ({ supabase, userId, body, set }) => {
+        const first = await unpack(body.chat, body.proof);
+        if (!first) {
+          // 400 tells the app to drop its copy. Any other error means: try again.
+          set.status = 400;
+          throw new Error("This chat was not written here");
+        }
+
+        const { data: figure, error: figureError } = await supabase
+          .from("figures")
+          .select("id")
+          .eq("slug", first.slug)
+          .single();
+        if (figureError) throw new Error(`Failed to fetch figure: ${figureError.message}`);
+
+        // The same words get the same ids, so sending them again does not save them twice.
+        const idOf = async (part: string) =>
+          (await sign(`id ${userId} ${part} ${body.chat}`)).replace(
+            /^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/,
+            "$1-$2-4$3-8$4-$5",
+          );
+        const id = await idOf("chat");
+        const now = Date.now();
+        const { error } = await supabase.from("conversations").insert({
+          id,
+          user_id: userId,
+          figure_id: figure.id,
+          title: getFallbackTitle(first.messages[0]?.content ?? ""),
+          created_at: new Date(now).toISOString(),
+        });
+        if (error) {
+          if (error.code !== UNIQUE_VIOLATION) {
+            throw new Error(`Failed to create conversation: ${error.message}`);
+          }
+          const { data: saved, error: savedError } = await supabase
+            .from("conversations")
+            .select("id")
+            .eq("id", id)
+            .eq("is_deleted", false)
+            .maybeSingle();
+          if (savedError) throw new Error(`Failed to fetch conversation: ${savedError.message}`);
+          if (!saved) {
+            set.status = 400;
+            throw new Error("This chat was deleted");
+          }
+        }
+
+        const messages = await Promise.all(
+          first.messages.map(async ({ role, content }, i) => ({
+            id: await idOf(`message ${i}`),
+            conversation_id: id,
+            user_id: userId,
+            role,
+            content,
+            timestamp: new Date(now + i).toISOString(),
+          })),
+        );
+        const { error: messagesError } = await supabase
+          .from("messages")
+          .upsert(messages, { ignoreDuplicates: true });
+        if (messagesError) throw new Error(`Failed to save messages: ${messagesError.message}`);
+
+        return { id };
+      },
+      {
+        body: t.Object({
+          // Two messages of 1,000 characters and two answers stay far below this.
+          chat: t.String({ maxLength: 50_000 }),
+          proof: t.String({ maxLength: 64 }),
+        }),
+      },
+    )
     .get("/conversations/:id", async ({ supabase, userId, params }) => {
       const { data, error } = await supabase
         .from("conversations")
