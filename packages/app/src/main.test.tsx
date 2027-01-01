@@ -436,6 +436,7 @@ const openAsVisitor = async (waiting = {}) => {
     remove() {},
   };
   process.env.VITE_TURNSTILE_SITE_KEY = "site";
+  refusal = "";
   useAuthStore.setState({ user: null });
   visit("/");
   await screen.findByRole("button", { name: "Continue with Google" });
@@ -521,4 +522,15 @@ test("sign-out does not show the page of a visitor with the old text", async () 
   useAuthStore.setState({ user: null });
   await screen.findByRole("heading", { name: "Talk to Jesus" });
   expect(location.pathname).toBe("/");
+});
+
+test("a visitor's own text stays in the field when they pick a line", async () => {
+  await openAsVisitor();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "My own words" } });
+  const before = sent.length;
+  fireEvent.click(screen.getByRole("button", { name: "I’m worn out." }));
+  await waitFor(() => expect(sent).toHaveLength(before + 1));
+  await answerVisitor("Rest.", 2);
+  await draftShown("My own words");
+  expect(waiting().jesus.draft).toBe("My own words");
 });

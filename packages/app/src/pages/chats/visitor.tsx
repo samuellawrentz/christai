@@ -86,20 +86,21 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
     return () => check.current?.stop();
   }, []);
 
-  const send = async (text: string) => {
+  // `typed` is the person's own text when they pick a line instead. It stays in the field.
+  const send = async (text: string, typed = "") => {
     if (!text.trim() || busy) return;
     const earlier = chat.messages;
     const before = readFirstChats()[slug]?.before;
-    setInput("");
+    setInput(typed);
     setProblem("");
-    keepFirstChat(slug, { before, draft: text });
+    keepFirstChat(slug, { before, draft: typed || text });
     await chat.sendMessage({ text });
 
     const signed = chat.messages.at(-1)?.metadata;
-    if (signed) return keepFirstChat(slug, { before: signed });
+    if (signed) return keepFirstChat(slug, { before: signed, draft: typed || undefined });
     // Without our signature the answer cannot come along after sign-in: the text goes back to the field.
     chat.messages = earlier;
-    setInput(text);
+    setInput(typed || text);
     setProblem(REASONS[chat.error?.message ?? ""] ?? "No answer came back. Send it again.");
   };
 
@@ -129,7 +130,12 @@ export function VisitorPage({ slug }: { slug: PersonSlug }) {
       <div className="min-h-0 flex-1">
         <ChatLayout name={name} src={src} lit={waiting}>
           {messages.length === 0 ? (
-            <Opening name={name} src={src} sending="" onPick={send} />
+            <Opening
+              name={name}
+              src={src}
+              sending=""
+              onPick={(line) => send(line, TO_JESUS.includes(input) ? "" : input)}
+            />
           ) : (
             <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
               <div ref={contentRef} className="flex flex-col gap-6 py-6">
