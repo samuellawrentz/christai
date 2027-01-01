@@ -49,12 +49,7 @@ export function AppSidebar() {
     <Sidebar className="backdrop-blur-md sticky top-0 z-50 shadow-sm transition-all duration-300">
       <SidebarHeader>
         <Link to="/home" className="flex w-full h-14 items-center gap-3 px-4 py-4">
-          <img
-            src="/images/logo.svg"
-            alt="ChristianAI Logo"
-            className="h-[180px] w-auto transition-all duration-300 hover:scale-105 hover:drop-shadow-md dark:invert"
-            loading="eager"
-          />
+          <img src="/images/logo.svg" alt="Talk to Jesus" className="h-8 w-auto" loading="eager" />
         </Link>
       </SidebarHeader>
 
