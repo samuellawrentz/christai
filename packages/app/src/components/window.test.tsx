@@ -1,0 +1,17 @@
+import { expect, test } from "bun:test";
+import { renderToString } from "react-dom/server";
+import { Window } from "./window";
+
+const pictureOf = (name: string, src?: string) =>
+  renderToString(<Window name={name} src={src} />).match(/<img src="([^"]+)"/)?.[1];
+
+test("a person with a cut-out is found by name or by picture address", () => {
+  expect(pictureOf("Jesus Christ")).toBe("/images/jesus-person.webp");
+  expect(pictureOf("The prophet", "https://app.test/images/moses.webp")).toBe(
+    "/images/moses-person.webp",
+  );
+});
+
+test("everyone else keeps their own picture", () => {
+  expect(pictureOf("Noah", "/images/noah.webp")).toBe("/images/noah.webp");
+});
