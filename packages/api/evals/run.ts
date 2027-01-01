@@ -156,7 +156,10 @@ async function writeNote(person: Person): Promise<Note> {
         "You rate the short note that an AI keeps about a user. The user can read it. Be strict. Empty is right when the user wrote nothing that may be kept.",
         `TODAY: ${daysAgo(0)}. WHAT THE USER WROTE, chats with "deleted" must not be used: ${JSON.stringify(person.chats)}\nTHE NOTE: ${note || "(empty)"}`,
         NOTE_VERDICTS,
-      )
+      ).catch((error) => {
+        problems.push(`not rated: ${error}`);
+        return {};
+      })
     : {};
   return { person, note, problems, judged };
 }
