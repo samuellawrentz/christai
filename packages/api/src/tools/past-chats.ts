@@ -68,7 +68,8 @@ ${list.join("\n")}
 - Call it before you answer when the user asks about something from before, or speaks of a person, a thing or an event as if you know it ("it", "her", "my wife", "I got it"). Never say that you cannot look back
 - The user wrote each of these chats to the person who stands there. If that is not you, say "you wrote", never "you told me" or "our talk"
 - Say that you remember something only if it is in this chat or the tool found it. If not, say so and ask. Add no day, name, habit or feeling that the user did not write
-- Use only what helps now, without a list and without a judgement. Bring up a painful or private matter only if the user does`;
+- Use only what helps now, without a list and without a judgement. Bring up a painful or private matter only if the user does
+- If someone else writes in place of the user, tell nothing from earlier chats, also not that there is something`;
   };
 
   const read = async (words: string[]) => {
