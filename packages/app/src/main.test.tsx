@@ -296,3 +296,55 @@ test("an unknown address leads to the sign-in page, and to the chat when signed 
   await waitFor(() => expect(location.pathname).toBe("/home"));
   await screen.findByRole("heading", { name: "What’s on your heart?" });
 });
+
+test("a line picked on the landing page waits in the field after sign-in", async () => {
+  useAuthStore.setState({ user: null });
+  await screen.findByRole("button", { name: "Continue with Google" });
+  history.pushState(null, "", `/chats/new/jesus#say=${encodeURIComponent("I feel alone.")}`);
+  fireEvent(window, new PopStateEvent("popstate"));
+  await waitFor(() => expect(location.pathname).toBe("/"));
+
+  useAuthStore.setState({ user: { id: "new" } as User });
+  const field = await screen.findByRole("textbox", { name: "Write to Jesus" });
+  expect((field as HTMLTextAreaElement).value).toBe("I feel alone.");
+});
+
+test("a cancelled Google sign-in says so, once", async () => {
+  const { render, cleanup } = await import("@testing-library/react");
+  const { LoginPage } = await import("./pages/auth/login");
+  for (const address of ["/?error=access_denied", "/#error=access_denied&error_code=1"]) {
+    history.pushState(null, "", address);
+    render(<LoginPage />);
+    expect(screen.getByRole("alert").textContent).toContain("You are not signed in yet");
+    expect(location.href).toBe("https://app.test/");
+    cleanup();
+  }
+});
+
+test("inside another app the address keeps the picked line, after the sign-in is read", async () => {
+  const { act } = await import("@testing-library/react");
+  useAuthStore.setState({ user: null });
+  await screen.findByRole("button", { name: "Continue with Google" });
+  const real = navigator.userAgent;
+  const pretend = (value: string) =>
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value });
+  pretend("iPhone Instagram 350.0");
+  sessionStorage.setItem("start-at", "/chats/new/jesus#say=x");
+  history.replaceState(history.state, "", "/?code=abc");
+  act(() => useAuthStore.setState({ loading: true }));
+  expect(location.search).toBe("?code=abc");
+  act(() => useAuthStore.setState({ loading: false }));
+  expect(location.pathname + location.hash).toBe("/chats/new/jesus#say=x");
+  pretend(real);
+});
+
+test("only the browsers inside other apps get the hint about Google", async () => {
+  const { refusedByGoogle } = await import("./pages/auth/login");
+  const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15";
+  const android = "Mozilla/5.0 (Linux; Android 15; Pixel 9";
+  expect(refusedByGoogle(`${iPhone} Mobile/15E148 Instagram 350.0`)).toBe(true);
+  expect(refusedByGoogle(`${iPhone} Mobile/15E148 [FBAN/FBIOS;FBAV/490.0]`)).toBe(true);
+  expect(refusedByGoogle(`${android}; wv) Chrome/140.0 Mobile Safari/537.36`)).toBe(true);
+  expect(refusedByGoogle(`${iPhone} Version/18.0 Mobile/15E148 Safari/604.1`)).toBe(false);
+  expect(refusedByGoogle(`${android}) Chrome/140.0 Mobile Safari/537.36`)).toBe(false);
+});

@@ -1,16 +1,34 @@
 import { Button, Input } from "@christianai/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Window } from "@/components/window";
 import { useAuth } from "@/shared/hooks/use-auth";
+import { getStart } from "./protected-route";
 
 const isDev = window.location.hostname === "localhost";
+// Google refuses sign-in inside the browsers of these apps.
+export const refusedByGoogle = (userAgent: string) =>
+  /FBAN|FBAV|Instagram|TikTok|musical_ly|Snapchat|; wv\)/.test(userAgent);
+// Google sends people back with this when they cancel or something fails.
+const signInFailed = () => /[?#&]error=/.test(window.location.search + window.location.hash);
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState("");
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const [notice, setNotice] = useState(() =>
+    signInFailed() ? "You are not signed in yet. Press the button to try again." : "",
+  );
+  const inOtherApp = refusedByGoogle(navigator.userAgent);
+  const { signIn, signUp, signInWithGoogle, loading: readingAddress } = useAuth();
+
+  // Wait until the sign-in result is read from the address.
+  useEffect(() => {
+    if (readingAddress) return;
+    // A reload must not show the old message again.
+    if (signInFailed()) window.history.replaceState(window.history.state, "", "/");
+    // "Open in Safari" takes the address along: keep the person and the line in it.
+    if (inOtherApp) window.history.replaceState(window.history.state, "", getStart());
+  }, [inOtherApp, readingAddress]);
 
   const run = async (action: () => Promise<{ error: Error | null }>, done = "") => {
     setLoading(true);
@@ -31,6 +49,12 @@ export function LoginPage() {
         <p className="text-lg">
           Write what is on your heart. An AI answers in his voice and points you to the Bible.
         </p>
+        {inOtherApp && (
+          <p>
+            Google does not allow sign-in inside this app. Open this page in Safari or Chrome: look
+            in the menu at the top or bottom of the screen.
+          </p>
+        )}
         <Button
           size="lg"
           className="h-12 w-full gap-3 text-base"
