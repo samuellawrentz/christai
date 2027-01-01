@@ -30,6 +30,8 @@ let modelStopped = false;
 let historyFails = false;
 let breaksAfterOpening = false;
 let cutOff = false;
+let modelIsFast = false;
+let title: string | null = "t";
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const realFetch = globalThis.fetch;
@@ -50,7 +52,8 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
         headers: { "Content-Type": "text/event-stream" },
       });
     }
-    if (insertFails) {
+    if (!request.stream) return json({ choices: [{ message: { content: '"Rest"' } }] });
+    if (insertFails && !modelIsFast) {
       return new Promise<Response>((_, reject) =>
         init?.signal?.addEventListener("abort", () => {
           modelStopped = true;
@@ -77,8 +80,10 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   if (table === "user") return json({ id: "u1", aud: "authenticated" });
   if (table === "users") return json({ preferences: {} });
   if (table === "figures") return json(figure);
-  if (table === "conversations")
-    return json({ id: conversationId, figure_id: 1, title: "t", figures: figure });
+  if (table === "conversations") {
+    if (init?.method === "PATCH") title = JSON.parse(init.body as string).title;
+    return json({ id: conversationId, figure_id: 1, title, figures: figure });
+  }
   if (init?.method === "POST") {
     const row = JSON.parse(init.body as string);
     if (insertFails && row.role === "user") {
@@ -89,6 +94,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     return json({});
   }
   if (historyFails) return json({ message: "down" }, 500);
+  if (!title) return json([]);
   const rows = url.searchParams.get("order") === "timestamp.desc" ? stored.toReversed() : stored;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
@@ -112,6 +118,8 @@ beforeEach(() => {
   historyFails = false;
   breaksAfterOpening = false;
   cutOff = false;
+  modelIsFast = false;
+  title = "t";
   modelStopped = false;
   reply = "Peace.";
   opening = "";
@@ -140,6 +148,10 @@ test("a message that cannot be saved gets an error, not a reply", async () => {
   const res = await converse();
   expect(res.status).toBe(500);
   expect(modelStopped).toBe(true);
+  expect(inserted).toEqual([]);
+
+  modelIsFast = true;
+  expect((await converse()).status).toBe(500);
   expect(inserted).toEqual([]);
 });
 
@@ -196,4 +208,16 @@ test("the verse goes back to the model with the call it belongs to", async () =>
     { role: "assistant", tool_calls: [{ id: "c", type: "function", function: call }] },
     { role: "tool", tool_call_id: "c", content: expect.stringContaining("For God") },
   ]);
+});
+
+test("the first answer gives the chat its title", async () => {
+  title = null;
+  await (await converse()).text();
+  expect(title as string | null).toBe("Rest");
+});
+
+test("the app waits until there are words", async () => {
+  alwaysCallsTools = true;
+  const body = await (await converse()).text();
+  expect(body.match(/"text-start"/g)).toHaveLength(1);
 });

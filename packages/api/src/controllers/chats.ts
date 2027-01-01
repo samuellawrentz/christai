@@ -118,7 +118,7 @@ export const chats = (app: AppType) => {
         },
         tools: bibleTools,
         maxSteps: MAX_STEPS,
-        // The user sees an error and can ask again. Half an answer would stand in the way.
+        // Half an answer is not saved: it would stand in the way of asking again.
         onError: (error) =>
           log.chat.error("Answer broke off", { conversationId, error: String(error) }),
         async onFinish({ text, tokens, steps }) {
@@ -126,6 +126,9 @@ export const chats = (app: AppType) => {
             log.chat.error("Model returned no text", { conversationId });
             return;
           }
+
+          // An answer without its question must not stay in the chat.
+          if ((await savingUserMessage).error) return;
 
           const durationMs = Date.now() - startTime;
 
