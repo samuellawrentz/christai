@@ -49,10 +49,12 @@
   --color-forest: #2c6b56;
   --color-stone: #56617a;
   --color-warm-gray: #3c4860;
+  --color-soft: #3c4860;
+  --color-wall: #fafbfc;
 
   /* Signature gradients */
   --gradient-sacred: linear-gradient(135deg, var(--color-gold) 0%, var(--color-ochre-dark) 55%, var(--color-terracotta) 120%);
-  --gradient-gold: linear-gradient(115deg, var(--color-gold-bright), var(--color-ochre-light) 45%, var(--color-ochre-dark));
+  --gradient-gold: linear-gradient(115deg, var(--color-gold-bright), var(--color-ochre-light) 45%, var(--color-gold));
   --gradient-leaf: linear-gradient(135deg, #f2dda0 0%, #c4a35a 40%, #9a7d3a 100%);
 
   /* Elevation — warm-tinted */
@@ -252,6 +254,7 @@ summary:focus-visible {
 .editorial-prose a { color: var(--color-blue); text-decoration: underline; text-underline-offset: 0.2em; }
 .editorial-prose strong { color: var(--color-ink); }
 
+.editorial-toc h2 { margin-bottom: 1rem; font-size: var(--step-1); font-weight: 700; }
 .editorial-toc ol { padding-left: 1.5rem; list-style: decimal; columns: 2 15rem; column-gap: 2.5rem; }
 .editorial-toc li { margin-bottom: 0.4rem; }
 .editorial-toc a:hover { text-decoration: underline; }
