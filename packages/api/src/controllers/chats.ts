@@ -1,8 +1,7 @@
-import { stepCountIs, streamText } from "ai";
 import { t } from "elysia";
 import type { AppType } from "../app";
 import { log } from "../libs/logger";
-import { openrouter, PRIVATE_HOSTS } from "../libs/openrouter";
+import { streamAnswer } from "../libs/model";
 import { buildSystemPrompt } from "../services/prompt-builder";
 import { generateConversationTitle } from "../services/title-generator";
 import { createBibleTools } from "../tools";
@@ -107,52 +106,37 @@ export const chats = (app: AppType) => {
 
       // Stream AI response
       const abort = new AbortController();
-      const result = streamText({
-        abortSignal: abort.signal,
-        model: openrouter.chat(MODEL, {
-          extraBody: { reasoning: { enabled: false } },
-          provider: { ...PRIVATE_HOSTS, order: ["friendli", "fireworks"] },
-        }),
-        messages,
-        tools: bibleTools,
-        stopWhen: stepCountIs(MAX_STEPS),
-        // Without this the model can spend every step on tools and the reply stays empty.
-        prepareStep: ({ stepNumber }) =>
-          stepNumber === MAX_STEPS - 1 ? { toolChoice: "none" } : undefined,
-        temperature: 0.8,
-        maxOutputTokens: 1000,
-        onStepFinish({ toolCalls, toolResults }) {
-          if (toolCalls && toolCalls.length > 0) {
-            for (const call of toolCalls) {
-              log.chat.info("Tool call executed", {
-                conversationId,
-                tool: call.toolName,
-              });
-            }
-          }
-          if (toolResults && toolResults.length > 0) {
-            log.chat.debug("Tool results received", {
-              conversationId,
-              resultCount: toolResults.length,
-            });
-          }
+      const answer = streamAnswer({
+        abort,
+        request: {
+          model: MODEL,
+          messages,
+          temperature: 0.8,
+          max_tokens: 1000,
+          reasoning: { enabled: false },
+          provider: { order: ["friendli", "fireworks"] },
         },
-        async onFinish({ usage, steps, finishReason }) {
-          // The model often writes before it looks up a verse, so every step can hold words.
-          const text = steps.flatMap((step) => step.text.trim() || []).join("\n\n");
+        tools: bibleTools,
+        maxSteps: MAX_STEPS,
+        // Half an answer is not saved: it would stand in the way of asking again.
+        onError: (error) =>
+          log.chat.error("Answer broke off", { conversationId, error: String(error) }),
+        async onFinish({ text, tokens, steps }) {
           if (!text) {
-            log.chat.error("Model returned no text", { conversationId, finishReason });
+            log.chat.error("Model returned no text", { conversationId });
             return;
           }
 
+          // An answer without its question must not stay in the chat.
+          if ((await savingUserMessage).error) return;
+
           const durationMs = Date.now() - startTime;
-          const toolCallCount = steps.filter((s) => s.toolCalls && s.toolCalls.length > 0).length;
 
           log.chat.info("Conversation completed", {
             conversationId,
             durationMs,
-            tokens: usage?.totalTokens,
-            toolCalls: toolCallCount,
+            tokens,
+            steps,
             responseLength: text.length,
           });
 
@@ -167,7 +151,7 @@ export const chats = (app: AppType) => {
                 role: "assistant",
                 content: text,
                 timestamp: new Date().toISOString(),
-                token_count: usage?.totalTokens,
+                token_count: tokens,
               })
               .select()
               .single();
@@ -186,7 +170,6 @@ export const chats = (app: AppType) => {
               // All retries exhausted - log critical error
               log.chat.error("CRITICAL: Assistant message lost after all retries", {
                 conversationId,
-                content: text.slice(0, 100),
               });
             }
           };
@@ -216,7 +199,7 @@ export const chats = (app: AppType) => {
         throw new Error("Failed to save message");
       }
 
-      return result.toUIMessageStreamResponse({ sendReasoning: false });
+      return answer;
     },
     {
       body: t.Object({

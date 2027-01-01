@@ -1,6 +1,6 @@
 # Bible Tools
 
-AI SDK tools for fetching and searching Bible verses.
+Tools for fetching and searching Bible verses.
 
 ## Overview
 
@@ -16,21 +16,7 @@ import { createBibleTools } from './tools';
 
 const tools = createBibleTools(); // verses are King James Version
 
-// Use with AI SDK streamText/generateText
-import { streamText } from 'ai';
-import { createOpenRouter } from '@openrouter/ai-sdk-provider';
-
-const openrouter = createOpenRouter({
-  apiKey: process.env.OPENROUTER_API_KEY,
-});
-
-const result = streamText({
-  model: openrouter.chat('openai/gpt-4o'),
-  messages: [
-    { role: 'user', content: 'What does John 3:16 say?' }
-  ],
-  tools: tools,
-});
+streamAnswer({ tools, request, maxSteps, abort, onFinish, onError }); // libs/model.ts
 ```
 
 ## Tools

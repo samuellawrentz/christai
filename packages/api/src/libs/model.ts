@@ -1,10 +1,12 @@
 import { log } from "./logger";
-import { PRIVATE_HOSTS } from "./openrouter";
 
 const CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
 const MAX_TRIES = 3;
 const SEND_EVERY_MS = 100;
 const READ_BYTES = 3000;
+
+/** Chats are personal: only hosts that neither keep prompts nor train on them. */
+const PRIVATE_HOSTS = { data_collection: "deny", zdr: true };
 
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type Message =

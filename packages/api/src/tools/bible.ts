@@ -1,6 +1,5 @@
-import { tool } from "ai";
-import { z } from "zod";
 import { log } from "../libs/logger";
+import type { ChatTool } from "../libs/model";
 import type { BibleVerseResponse, BollsSearchResponse, RandomVerseResponse } from "./types";
 
 const BIBLE_API_TIMEOUT = 5000;
@@ -19,16 +18,24 @@ async function fetchWithTimeout(url: string, timeout = BIBLE_API_TIMEOUT): Promi
 
 const TRANSLATION = "kjv";
 
-export const createBibleTools = () => {
+const textInput = (name: string, description: string) => ({
+  type: "object",
+  properties: { [name]: { type: "string", description } },
+  required: [name],
+  additionalProperties: false,
+});
+
+type BibleTool = "getBibleVerse" | "searchBible" | "getRandomVerse";
+
+export const createBibleTools = (): Record<BibleTool, ChatTool> => {
   return {
-    getBibleVerse: tool({
+    getBibleVerse: {
       description:
         "Fetch a Bible verse or passage by reference. Use when citing scripture or when user asks for a specific verse.",
-      inputSchema: z.object({
-        reference: z
-          .string()
-          .describe('Bible reference like "John 3:16" or "Romans 8:28-39" or "Psalm 23"'),
-      }),
+      parameters: textInput(
+        "reference",
+        'Bible reference like "John 3:16" or "Romans 8:28-39" or "Psalm 23"',
+      ),
       execute: async (input) => {
         const startTime = Date.now();
         log.tools.info("getBibleVerse called", {
@@ -66,16 +73,15 @@ export const createBibleTools = () => {
           return { error: true, message: `Failed to fetch verse: ${input.reference}` };
         }
       },
-    }),
+    },
 
-    searchBible: tool({
+    searchBible: {
       description:
         "Search Bible for verses containing specific words or phrases. Use when looking for verses about a topic.",
-      inputSchema: z.object({
-        query: z
-          .string()
-          .describe('Search terms like "love neighbor" or "faith hope" or "forgiveness"'),
-      }),
+      parameters: textInput(
+        "query",
+        'Search terms like "love neighbor" or "faith hope" or "forgiveness"',
+      ),
       execute: async (input) => {
         const startTime = Date.now();
         log.tools.info("searchBible called", {
@@ -118,12 +124,12 @@ export const createBibleTools = () => {
           return { error: true, message: `Search failed for: ${input.query}` };
         }
       },
-    }),
+    },
 
-    getRandomVerse: tool({
+    getRandomVerse: {
       description:
         "Get a random Bible verse for inspiration, encouragement, or when starting a conversation.",
-      inputSchema: z.object({}),
+      parameters: { type: "object", properties: {}, additionalProperties: false },
       execute: async () => {
         const startTime = Date.now();
         log.tools.info("getRandomVerse called", { translation: TRANSLATION });
@@ -154,6 +160,6 @@ export const createBibleTools = () => {
           return { error: true, message: "Could not get random verse" };
         }
       },
-    }),
+    },
   };
 };
