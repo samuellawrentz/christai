@@ -4,7 +4,7 @@ import { log } from "../libs/logger";
 import { streamAnswer } from "../libs/model";
 import { buildSystemPrompt } from "../services/prompt-builder";
 import { generateConversationTitle } from "../services/title-generator";
-import { createBibleTools } from "../tools";
+import { createBibleTools, mayRemember, pastChats } from "../tools";
 
 const MODEL = "deepseek/deepseek-v4.1-flash-1214";
 export const ANSWER_SETTINGS = {
@@ -29,7 +29,8 @@ export const chats = (app: AppType) => {
         messageLength: message.length,
       });
 
-      const [conversationResult, { data: userData }, historyResult] = await Promise.all([
+      const past = pastChats(supabase, userId, conversationId);
+      const [conversationResult, { data: userData }, historyResult, earlier] = await Promise.all([
         supabase
           .from("conversations")
           .select("id, title, figures (slug, display_name, description, is_active)")
@@ -44,6 +45,7 @@ export const chats = (app: AppType) => {
           .eq("conversation_id", conversationId)
           .order("timestamp", { ascending: false })
           .limit(MESSAGE_HISTORY_LIMIT),
+        past.titles(),
       ]);
 
       const { data: conversation, error: convError } = conversationResult;
@@ -75,7 +77,8 @@ export const chats = (app: AppType) => {
       }
       const userPreferences = userData?.preferences || {};
 
-      const bibleTools = createBibleTools();
+      const titles = userData && mayRemember(userPreferences) ? earlier : "";
+      const tools = { ...createBibleTools(), ...(titles && past.tools) };
 
       // Build complete system prompt
       const systemPrompt = buildSystemPrompt(
@@ -106,7 +109,7 @@ export const chats = (app: AppType) => {
 
       // Build messages array for AI
       const messages = [
-        { role: "system" as const, content: systemPrompt },
+        { role: "system" as const, content: systemPrompt + titles },
         ...history.map((msg) => ({
           role: msg.role as "user" | "assistant",
           content: msg.content,
@@ -125,7 +128,7 @@ export const chats = (app: AppType) => {
       const answer = streamAnswer({
         abort,
         request: { ...ANSWER_SETTINGS, messages },
-        tools: bibleTools,
+        tools,
         maxSteps: MAX_STEPS,
         // Half an answer is not saved: it would stand in the way of asking again.
         onError: (error) =>

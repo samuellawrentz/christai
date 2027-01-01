@@ -7,6 +7,8 @@ export type UserPreferences = {
   // Only KJV is offered. The others are still in saved preferences and count as not set.
   bible_translation?: "NIV" | "ESV" | "KJV" | "NLT" | "MSG";
   theme?: "light" | "dark" | "system";
+  /** Not set means on. */
+  memory?: "off";
 };
 
 export type User = {
