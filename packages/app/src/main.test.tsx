@@ -422,18 +422,29 @@ test("only the browsers inside other apps get the hint about Google", async () =
   expect(refusedByGoogle(`${android}) Chrome/140.0 Mobile Safari/537.36`)).toBe(false);
 });
 
-const openAsVisitor = async (waiting = {}) => {
-  let checks = 0;
-  let passed: (token: string) => void;
-  const check = () => queueMicrotask(() => passed(`token ${++checks}`));
+let checks = 0;
+let checkRemoved = false;
+let box: Record<string, (token?: string) => void> = {};
+/** With `ignored` the check wants a click, and nobody clicks. */
+const openAsVisitor = async (waiting = {}, ignored = false) => {
+  checks = 0;
+  checkRemoved = false;
+  const check = () =>
+    queueMicrotask(() => {
+      checks++;
+      if (ignored) box["before-interactive-callback"]?.();
+      else box.callback?.(`token ${checks}`);
+    });
   window.turnstile = {
-    render(_box, { callback }) {
-      passed = callback as typeof passed;
+    render(_box, options) {
+      box = options as typeof box;
       check();
       return "widget";
     },
     reset: check,
-    remove() {},
+    remove() {
+      checkRemoved = true;
+    },
   };
   process.env.VITE_TURNSTILE_SITE_KEY = "site";
   refusal = "";
@@ -477,7 +488,9 @@ test("a visitor gets two answers, then signs in to go on", async () => {
   });
   expect(cookies).toBe("include");
   expect(screen.getByRole<HTMLTextAreaElement>("textbox").readOnly).toBe(true);
+  expect(checks).toBe(1);
   await answerVisitor("Come to me.", 2);
+  await waitFor(() => expect(checks).toBe(2));
 
   await write("And tomorrow?");
   expect(JSON.parse(sent.at(-1)!)).toMatchObject({ before: signed(2), token: "token 2" });
@@ -486,9 +499,35 @@ test("a visitor gets two answers, then signs in to go on", async () => {
 
   await screen.findByText("Sign in to keep talking. Your messages come with you.");
   expect(screen.queryByRole("textbox")).toBeNull();
+  expect(checks).toBe(2);
+  expect(checkRemoved).toBe(true);
   expect(JSON.parse(sessionStorage.getItem("first-chats")!)).toEqual({
     jesus: { before: signed(4) },
   });
+});
+
+test("a visitor who must click the check first is told so, and then the message goes out once", async () => {
+  await openAsVisitor({}, true);
+  const before = sent.length;
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "I am tired." } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await screen.findByText("Please tick the box below, then your message is sent.");
+  expect(sent).toHaveLength(before);
+
+  box["after-interactive-callback"]?.();
+  box.callback?.("clicked");
+  await screen.findByText("Jesus is answering");
+  await waitFor(() => expect(sent).toHaveLength(before + 1));
+  expect(JSON.parse(sent.at(-1)!)).toMatchObject({ message: "I am tired.", token: "clicked" });
+  await answerVisitor("Come to me.", 2);
+  expect(sent).toHaveLength(before + 1);
+});
+
+test("a visitor with no free answers left is not checked again", async () => {
+  await openAsVisitor({ jesus: { before: signed(4) } });
+  await screen.findByText("Sign in to keep talking. Your messages come with you.");
+  await Bun.sleep(5);
+  expect(checks).toBe(0);
 });
 
 test("a message that gets no answer goes back to the field, and waits there after sign-in", async () => {
