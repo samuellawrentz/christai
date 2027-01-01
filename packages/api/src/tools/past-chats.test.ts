@@ -16,15 +16,15 @@ const tables: Tables = {
   conversations: [
     chat(OPEN_CHAT, "anna", "Open chat", "2027-01-05"),
     chat("job", "anna", "A hard week at work", "2027-01-02"),
-    chat("old", "anna", "My sister", "2026-12-01", { last_message_at: null, figure_id: 2 }),
+    chat("old", "anna", null, "2026-12-01", { last_message_at: null, figure_id: 2 }),
     chat("gone", "anna", "Deleted secret", "2027-01-03", { is_deleted: true }),
     chat("his", "ben", "Ben and his boss", "2027-01-04"),
   ],
   messages: [
     message(OPEN_CHAT, "anna", "my boss, in this chat", "2027-01-05"),
-    message("job", "anna", "My boss shouts at me.", "2027-01-02"),
+    message("job", "anna", "My boss shouts.", "2027-01-02"),
     { ...message("job", "anna", "Your boss is not your judge.", "2027-01-02"), role: "assistant" },
-    message("old", "anna", `My sister moved away. ${"x".repeat(500)}`, "2026-12-01"),
+    message("old", "anna", `${"x".repeat(500)} She is in Lisbon. ${"y".repeat(500)}`, "2026-12-01"),
     message("gone", "anna", "deleted words about my boss", "2027-01-03"),
     message("his", "ben", "ben hates his boss", "2027-01-04"),
   ],
@@ -54,26 +54,28 @@ const supabase = createClient("http://supabase.test", "anon", {
 });
 const past = pastChats(supabase, "anna", OPEN_CHAT);
 const search = (words: string) =>
-  past.tools.searchPastChats.execute({ words }) as Promise<{ found: { userWrote: string }[] }>;
+  past.tools.searchPastChats.execute({ words }) as Promise<Record<string, { userWrote: string }[]>>;
 
 test("the titles are the user's own earlier chats, newest first", async () => {
   const titles = await past.titles();
   expect(titles).toContain(
-    "- 2027-01-02, with Jesus: A hard week at work\n- 2026-12-01: My sister\n",
+    "- 2027-01-02, with Jesus: A hard week at work\n- 2026-12-01: no title\n",
   );
   expect(titles).not.toMatch(/Ben|Deleted|Open chat/);
   expect(await pastChats(supabase, "someone new", OPEN_CHAT).titles()).toBe("");
 });
 
 test("a search finds only what this user wrote, in chats that are not deleted", async () => {
-  expect(await search("boss work")).toEqual({
-    found: [
-      { date: "2027-01-02", chat: "A hard week at work", userWrote: "My boss shouts at me." },
-    ],
-  } as object as Awaited<ReturnType<typeof search>>);
-  const { found } = await search("");
-  expect(found.map(({ userWrote }) => userWrote.slice(0, 9))).toEqual(["My boss s", "My sister"]);
-  expect(found[1]!.userWrote.length).toBeLessThan(310);
+  const job = { date: "2027-01-02", chat: "A hard week at work", userWrote: "My boss shouts." };
+  expect(await search("boss work")).toEqual({ found: [job] });
+  const { found, newestMessages } = await search("unicorn");
+  expect(found).toEqual([]);
+  expect(newestMessages).toEqual([job, expect.objectContaining({ date: "2026-12-01" })]);
+});
+
+test("a long message is cut around the word that was found", async () => {
+  const { found } = await search("lisbon");
+  expect(found![0]!.userWrote).toMatch(/^\.\.\.x+ She is in Lisbon\. y+\.\.\.$/);
 });
 
 test("words from the model cannot change the filter", async () => {
@@ -87,7 +89,7 @@ test("words from the model cannot change the filter", async () => {
 test("without the earlier chats the answer still comes, and no words reach the log", async () => {
   fails = true;
   expect(await past.titles()).toBe("");
-  expect(await search("divorce")).toMatchObject({ error: true });
+  await expect(search("divorce")).rejects.toThrow("not searched");
   expect(logged.join()).toContain("searchPastChats");
   expect(logged.join()).not.toContain("divorce");
 });
