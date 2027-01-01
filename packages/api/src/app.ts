@@ -81,13 +81,22 @@ export const app = createApp()
 
     return response;
   })
-  .onError(({ error, path, request, set }) => {
-    const errorMessage = error instanceof Error ? error.message : error.toString();
+  .onError(({ code, error, path, request, set }) => {
+    // The message of a validation error repeats the whole request, with what the person wrote.
+    const errorMessage =
+      code === "VALIDATION"
+        ? "The request does not have the right form"
+        : error instanceof Error
+          ? error.message
+          : error.toString();
     log.api.error("Request failed", {
       path,
       method: request.method,
       error: errorMessage,
-      stack: error instanceof Error ? error.stack?.split("\n").slice(0, 3).join(" ") : undefined,
+      stack:
+        code !== "VALIDATION" && error instanceof Error
+          ? error.stack?.split("\n").slice(0, 3).join(" ")
+          : undefined,
     });
 
     if (!set.status || set.status === 200) {

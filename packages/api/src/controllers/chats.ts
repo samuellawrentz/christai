@@ -181,7 +181,7 @@ export const chats = (app: AppType) => {
             try {
               const title = await generateConversationTitle(message, text);
               await supabase.from("conversations").update({ title }).eq("id", conversationId);
-              log.chat.debug("Title generated", { conversationId, title });
+              log.chat.debug("Title generated", { conversationId });
             } catch (error) {
               log.chat.error("Failed to generate title", { conversationId, error: String(error) });
             }

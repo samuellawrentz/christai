@@ -27,6 +27,7 @@ const textInput = (name: string, description: string) => ({
 
 type BibleTool = "getBibleVerse" | "searchBible" | "getRandomVerse";
 
+// The search words come from what the person wrote, so they are not logged.
 export const createBibleTools = (): Record<BibleTool, ChatTool> => {
   return {
     getBibleVerse: {
@@ -38,26 +39,19 @@ export const createBibleTools = (): Record<BibleTool, ChatTool> => {
       ),
       execute: async (input) => {
         const startTime = Date.now();
-        log.tools.info("getBibleVerse called", {
-          reference: input.reference,
-          translation: TRANSLATION,
-        });
+        log.tools.info("getBibleVerse called", { translation: TRANSLATION });
 
         try {
           const url = `https://bible-api.com/${encodeURIComponent(input.reference)}?translation=${TRANSLATION}`;
           const res = await fetchWithTimeout(url);
 
           if (!res.ok) {
-            log.tools.warn("getBibleVerse not found", {
-              reference: input.reference,
-              status: res.status,
-            });
+            log.tools.warn("getBibleVerse not found", { status: res.status });
             return { error: true, message: `Could not find verse: ${input.reference}` };
           }
 
           const data = (await res.json()) as BibleVerseResponse;
           log.tools.info("getBibleVerse success", {
-            reference: data.reference,
             durationMs: Date.now() - startTime,
           });
           return {
@@ -66,10 +60,7 @@ export const createBibleTools = (): Record<BibleTool, ChatTool> => {
             translation: data.translation_name || TRANSLATION.toUpperCase(),
           };
         } catch (error) {
-          log.tools.error("getBibleVerse failed", {
-            reference: input.reference,
-            error: String(error),
-          });
+          log.tools.error("getBibleVerse failed", { error: String(error) });
           return { error: true, message: `Failed to fetch verse: ${input.reference}` };
         }
       },
@@ -84,10 +75,7 @@ export const createBibleTools = (): Record<BibleTool, ChatTool> => {
       ),
       execute: async (input) => {
         const startTime = Date.now();
-        log.tools.info("searchBible called", {
-          query: input.query,
-          translation: TRANSLATION,
-        });
+        log.tools.info("searchBible called", { translation: TRANSLATION });
 
         try {
           // bolls.life uses uppercase translation codes
@@ -96,13 +84,12 @@ export const createBibleTools = (): Record<BibleTool, ChatTool> => {
           const res = await fetchWithTimeout(url);
 
           if (!res.ok) {
-            log.tools.warn("searchBible failed", { query: input.query, status: res.status });
+            log.tools.warn("searchBible failed", { status: res.status });
             return { error: true, message: `Search failed for: ${input.query}` };
           }
 
           const data = (await res.json()) as BollsSearchResponse;
           log.tools.info("searchBible success", {
-            query: input.query,
             resultCount: data.results.length,
             durationMs: Date.now() - startTime,
           });
@@ -120,7 +107,7 @@ export const createBibleTools = (): Record<BibleTool, ChatTool> => {
             translation: translation,
           };
         } catch (error) {
-          log.tools.error("searchBible failed", { query: input.query, error: String(error) });
+          log.tools.error("searchBible failed", { error: String(error) });
           return { error: true, message: `Search failed for: ${input.query}` };
         }
       },
