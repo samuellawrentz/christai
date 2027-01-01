@@ -1,12 +1,12 @@
 "use client";
 
 import { Button, Message, MessageContent, MessageResponse, ScrollArea } from "@christianai/ui";
-import type { UIMessage } from "ai";
 import { ArrowDownIcon, Loader2 } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { Window } from "@/components/window";
 import { usePublicShare } from "@/hooks/use-conversations";
+import { convertToUIMessages, withoutRepeats } from "@/utils/message-adapter";
 
 type ShareConversation = {
   id: string;
@@ -17,13 +17,6 @@ type ShareConversation = {
     avatar_url?: string;
     slug?: string;
   };
-};
-
-type ShareMessage = {
-  id: string;
-  role: string;
-  content: string;
-  timestamp: string;
 };
 
 export const SharePage = () => {
@@ -60,17 +53,7 @@ export const SharePage = () => {
 
   const conversation = shareData.conversations as ShareConversation;
   const figure = conversation?.figures;
-  const messages: UIMessage[] = (shareData.messages || []).map((msg: ShareMessage) => ({
-    id: msg.id,
-    role: msg.role as "user" | "assistant" | "system",
-    parts: [
-      {
-        type: "text" as const,
-        text: msg.content,
-        state: "done" as const,
-      },
-    ],
-  }));
+  const messages = convertToUIMessages(withoutRepeats(shareData.messages || []));
 
   return (
     <main className="max-w-4xl w-full mx-auto px-4 py-8 h-screen flex flex-col">

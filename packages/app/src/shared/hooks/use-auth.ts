@@ -1,6 +1,7 @@
 import type { User } from "@supabase/supabase-js";
 import { useEffect } from "react";
 import { create } from "zustand";
+import { queryClient } from "../../lib/query-client";
 import { supabase } from "../../lib/supabase";
 
 interface AuthState {
@@ -48,6 +49,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     const { error } = await supabase.auth.signOut();
     if (!error) {
       set({ user: null });
+      queryClient.clear();
     }
     return { error };
   },

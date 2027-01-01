@@ -18,38 +18,44 @@ const old = {
 };
 const chats = [old];
 const sent: string[] = [];
+let saved: object[] = [];
 let messagesFail = false;
+let modelSends: (...events: object[]) => void;
+let connectionEnds: () => void;
+let connectionBreaks: () => void;
+const words = (delta: string) => ({ type: "text-delta", id: "t", delta });
 
 function answer(path: string, init?: RequestInit) {
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
   if (path === "/figures/jesus") return Response.json({ data: jesus });
-  if (path === "/conversations") {
-    return Response.json({ data: init?.method === "POST" ? chat : chats });
+  if (path === "/conversations" && init?.method === "POST") {
+    chats.unshift({ ...chat, title: "", updated_at: "2027-01-01" });
+    return Response.json({ data: chat });
   }
+  if (path === "/conversations") return Response.json({ data: chats });
   if (path.endsWith("/messages")) {
     return messagesFail
       ? Response.json({ message: "gone" }, { status: 404 })
-      : Response.json({ data: [] });
+      : Response.json({ data: path.includes(chat.id) ? saved : [] });
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
   if (path === "/chats/converse") {
     sent.push(init?.body as string);
-    chats.unshift({ ...chat, title: "", updated_at: "2027-01-01" });
     return new Response(
-      [
-        { type: "start" },
-        { type: "text-start", id: "t" },
-        { type: "text-delta", id: "t", delta: "I am with you." },
-        { type: "text-end", id: "t" },
-        { type: "finish" },
-      ]
-        .map((event) => `data: ${JSON.stringify(event)}\n\n`)
-        .join(""),
-      {
-        headers: { "Content-Type": "text/event-stream" },
-      },
+      new ReadableStream({
+        start(stream) {
+          modelSends = (...events) => {
+            for (const event of events) {
+              stream.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+            }
+          };
+          connectionEnds = () => stream.close();
+          connectionBreaks = () => stream.error(new TypeError("network"));
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } },
     );
   }
   throw new Error(`Unexpected request ${path}`);
@@ -90,9 +96,24 @@ test("a new account can write to Jesus at once, without questions first", async 
 
   fireEvent.click(screen.getByRole("button", { name: "I feel alone." }));
   await waitFor(() => expect(sent.join()).toContain("I feel alone."));
-  await screen.findByText("I am with you.");
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("I am"));
+  await screen.findByText("I am");
   expect(screen.queryAllByRole("dialog").length).toBe(0);
   expect(location.pathname).toBe(`/chats/${chat.id}`);
+});
+
+test("an answer goes on while another chat is open", async () => {
+  fireEvent.click(screen.getAllByRole("link", { name: /Old chat/ })[0]!);
+  await screen.findByRole("heading", { name: /Old chat/ });
+  modelSends(words(" with"));
+  fireEvent.click(screen.getAllByRole("link", { name: /Talk with Jesus/ })[0]!);
+  await screen.findByText("I am with");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+
+  modelSends(words(" you."), { type: "text-end", id: "t" }, { type: "finish" });
+  connectionEnds();
+  await screen.findByText("I am with you.");
+  expect(sent).toHaveLength(1);
 });
 
 test("an answer stays on the page when loading the chat again fails", async () => {
@@ -101,11 +122,23 @@ test("an answer stays on the page when loading the chat again fails", async () =
   screen.getByText("I am with you.");
 });
 
-test("coming back to a chat does not send its first message again", async () => {
+test("Ask again shows a saved answer that did not arrive, and does not ask twice", async () => {
+  fireEvent.change(screen.getByLabelText(/^Write to Jesus/), { target: { value: "Why?" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Because"));
+  await screen.findByText("Because");
+  connectionBreaks();
+  await screen.findByText(/The answer was cut off/);
+
   messagesFail = false;
-  fireEvent.click(screen.getAllByRole("link", { name: /Old chat/ })[0]!);
-  await screen.findByRole("heading", { name: /Old chat/ });
-  fireEvent.click(screen.getAllByRole("link", { name: /Talk with Jesus/ })[0]!);
-  await screen.findByText("I am with you.");
-  expect(sent).toHaveLength(1);
+  saved = ["I feel alone.", "I am with you.", "Why?", "Because I love you."].map((content, i) => ({
+    id: `${i}`,
+    role: i % 2 ? "assistant" : "user",
+    content,
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+  await screen.findByText("Because I love you.");
+  expect(screen.queryAllByRole("alert").length).toBe(0);
+  expect(sent).toHaveLength(2);
 });

@@ -52,12 +52,11 @@ const transport = new DefaultChatTransport({
   },
 });
 
-// Kept outside the page: an answer goes on when the user looks at another chat and comes back.
-const openChats = new Map<string, Chat<UIMessage>>();
-
+/** Kept in the cache: an answer goes on when the user looks at another chat and comes back. */
 function openChat(id: string, messages: UIMessage[]) {
+  const key = ["conversations", id, "chat"];
   const chat =
-    openChats.get(id) ??
+    queryClient.getQueryData<Chat<UIMessage>>(key) ??
     new Chat({
       id,
       messages,
@@ -68,7 +67,7 @@ function openChat(id: string, messages: UIMessage[]) {
         queryClient.invalidateQueries({ queryKey: ["conversations", id] });
       },
     });
-  openChats.set(id, chat);
+  queryClient.setQueryData(key, chat);
   return chat;
 }
 
@@ -176,7 +175,8 @@ function ConversationCore({
   const createShare = useCreateShare();
 
   const [chat] = useState(() => openChat(conversationId, messagesData));
-  const { messages, sendMessage, regenerate, status, setMessages } = useChat({ chat });
+  const { messages, sendMessage, regenerate, status, setMessages, clearError } = useChat({ chat });
+  const { refetch, isFetching } = useConversationMessages(conversationId);
   const busy = status === "submitted" || status === "streaming";
   const lastMessage = messages.at(-1);
   const answered = lastMessage?.role === "assistant" && !!textOf(lastMessage).trim();
@@ -185,11 +185,22 @@ function ConversationCore({
 
   // Sync messages imperatively when data changes — useChat's messages prop is initialization-only
   useEffect(() => {
-    if (!busy && messagesData && messagesData.length > 0) {
-      // A refetch can be older than the last answer: never go back to fewer messages.
-      setMessages((shown) => (messagesData.length < shown.length ? shown : messagesData));
+    // A refetch can be older than the last answer: never go back to fewer messages.
+    if (!busy && messagesData.length >= chat.messages.length) {
+      setMessages(messagesData);
+      clearError();
     }
-  }, [busy, messagesData, setMessages]);
+  }, [busy, chat, messagesData, setMessages, clearError]);
+
+  // The answer can be saved although it did not arrive. Then the effect above shows it.
+  const askAgain = async () => {
+    const { data, isError } = await refetch();
+    if (isError || !data) {
+      toast.error("No connection. Please try again.");
+    } else if (data.length < messages.length || data.at(-1)?.role !== "assistant") {
+      regenerate();
+    }
+  };
 
   // Send initial message once
   useEffect(() => {
@@ -351,7 +362,7 @@ function ConversationCore({
           {noAnswer && (
             <div role="alert" className="flex flex-wrap items-center gap-3">
               {answered ? "The answer was cut off." : "No answer came back."}
-              <Button variant="outline" onClick={() => regenerate()}>
+              <Button variant="outline" onClick={askAgain} disabled={isFetching}>
                 Ask again
               </Button>
             </div>
