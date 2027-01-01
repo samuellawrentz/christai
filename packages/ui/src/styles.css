@@ -167,6 +167,7 @@
     & a { text-decoration: underline; text-underline-offset: 3px; }
     & strong { font-weight: 600; }
     & table { display: block; overflow-x: auto; }
+    & pre { overflow-x: auto; }
     & :is(th, td) { border: 1px solid var(--border); padding: 0.35em 0.7em; text-align: left; }
   }
 }

@@ -13,15 +13,23 @@ import { useAuth, useInitAuth } from "./shared/hooks/use-auth";
 import "./index.css";
 
 // A tab from before a deploy asks for files that are gone. Reload to get the new ones, at most once a minute.
+// Never over a draft the user is typing: the page itself is still fine then.
 window.addEventListener("vite:preloadError", () => {
+  if (document.querySelector("textarea")?.value) return;
   if (Date.now() - Number(sessionStorage.getItem("reloaded-at")) < 60_000) return;
   sessionStorage.setItem("reloaded-at", String(Date.now()));
   window.location.reload();
 });
 
+// "/" sends a signed-in user, or one coming back from Google, to /home.
+const signedIn =
+  Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key)) ||
+  /access_token|code=/.test(window.location.hash + window.location.search);
+const startPath = window.location.pathname === "/" && signedIn ? "/home" : window.location.pathname;
+
 // Starts the download at once when the address already matches, so layout and page load side by side.
 function lazyAt(path: RegExp, load: () => Promise<{ default: ComponentType }>) {
-  if (path.test(window.location.pathname)) load().catch(() => {});
+  if (path.test(startPath)) load().catch(() => {});
   return lazy(load);
 }
 
