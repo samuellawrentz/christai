@@ -74,6 +74,5 @@ packages/app/
 
 ## 📊 Monitoring
 
-- **Analytics**: Google Analytics (G-F2FVEHRW7E)
 - **Deployment**: Vercel dashboard
 - **Logs**: Available in Vercel deployment logs

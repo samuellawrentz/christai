@@ -35,6 +35,7 @@ import {
 } from "@/hooks/use-conversations";
 import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { textOf } from "@/utils/message-adapter";
 
 const TOPIC_SUGGESTIONS = [
   { label: "Faith & Doubt", prompt: "How do I maintain faith when facing doubt?" },
@@ -312,7 +313,7 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
       >
         <div ref={stickToBottomInstance.contentRef} className="flex flex-col gap-6 py-6 min-h-full">
           {messages.map((message) => {
-            const textContent = message.parts.find((part) => part.type === "text")?.text || "";
+            const textContent = textOf(message);
             return (
               <Message key={message.id} from={message.role}>
                 <MessageContent className="bg-transparent">

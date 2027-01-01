@@ -121,6 +121,11 @@ summary:focus-visible {
   border-radius: 2px;
 }
 
+/* The blue outline does not show on the dark sections */
+:is(#navbar, footer, .texture-overlay, section:has(> .bg-\[var\(--color-ink\)\])) :is(a, button):focus-visible {
+  outline-color: var(--color-ochre-light);
+}
+
 /* ---- Shared eyebrow label ------------------------------------ */
 .eyebrow {
   display: inline-flex;
