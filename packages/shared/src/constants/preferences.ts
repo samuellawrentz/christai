@@ -1,9 +1,4 @@
 export const PREFERENCE_OPTIONS = {
-  pronouns: [
-    { value: "he/him", label: "He/Him" },
-    { value: "she/her", label: "She/Her" },
-    { value: "they/them", label: "They/Them" },
-  ] as const,
   age_group: [
     { value: "child", label: "Child (simpler language)" },
     { value: "teen", label: "Teenager (relatable examples)" },
@@ -25,4 +20,3 @@ export const PREFERENCE_OPTIONS = {
 
 export type PreferenceOption = typeof PREFERENCE_OPTIONS;
 export type PreferenceKey = keyof PreferenceOption;
-export type PreferenceOptionItem = (typeof PREFERENCE_OPTIONS)[PreferenceKey][number];
