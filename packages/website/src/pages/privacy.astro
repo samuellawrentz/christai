@@ -86,7 +86,7 @@ import Footer from '../components/sections/Footer.astro';
           <p>We want to be clear about what we don't collect:</p>
           <ul>
             <li>No device permissions (camera, microphone, location, contacts, photo library)</li>
-            <li>No analytics or behavioral tracking</li>
+            <li>No analytics in the app (our website uses Google Analytics, see section 10.2)</li>
             <li>No advertising IDs or marketing pixels</li>
             <li>No phone numbers or physical addresses</li>
             <li>No browsing history outside our Service</li>
@@ -121,15 +121,18 @@ import Footer from '../components/sections/Footer.astro';
             <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Supabase Privacy Policy</a>
           </p>
 
-          <h3>4.2 OpenAI (AI Processing)</h3>
+          <h3>4.2 OpenRouter and AI Model Hosts (AI Processing)</h3>
           <p>
-            We use OpenAI's services to power the AI conversations with biblical figures. When you send a message, it is processed by OpenAI's language models along with relevant conversation context and your preferences (pronouns, age group, tone, Bible translation) to generate personalized responses.
+            When you send a message, we send it through OpenRouter to a company that hosts the AI model. To write the reply, the model gets your message, the recent messages of that conversation and your preferences (pronouns, age group, tone, Bible translation).
           </p>
           <p>
-            <strong>Important:</strong> Your conversation content is sent to OpenAI for processing. We do not control how OpenAI processes this data beyond our contractual agreements.
+            An OpenAI model, also reached through OpenRouter, writes the title of a new conversation. For this it gets your message and the first reply.
           </p>
           <p>
-            <a href="https://openai.com/policies/privacy-policy" target="_blank" rel="noopener noreferrer">OpenAI Privacy Policy</a>
+            <strong>Important:</strong> Every request tells OpenRouter to use only hosts that do not store your messages and do not train AI models on them.
+          </p>
+          <p>
+            <a href="https://openrouter.ai/privacy" target="_blank" rel="noopener noreferrer">OpenRouter Privacy Policy</a>
           </p>
 
           <h3>4.3 Stripe (Payment Processing)</h3>
@@ -139,6 +142,14 @@ import Footer from '../components/sections/Footer.astro';
           <p>
             <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer">Stripe Privacy Policy</a>
           </p>
+
+          <h3>4.4 Google Analytics (Website Only)</h3>
+          <p>
+            Our website uses Google Analytics to count visits and clicks on the buttons that open the app, including which person you choose to talk to. The app does not use it, and your conversations are never sent to it.
+          </p>
+          <p>
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
+          </p>
         </section>
 
         <section id="data-sharing">
@@ -147,7 +158,7 @@ import Footer from '../components/sections/Footer.astro';
             We do not sell, trade, or rent your personal information to third parties. We may share your information only in the following circumstances:
           </p>
           <ul>
-            <li><strong>Service Providers:</strong> With third-party service providers (Supabase, OpenAI, Stripe) as necessary to provide the Service</li>
+            <li><strong>Service Providers:</strong> With third-party service providers (Supabase, OpenRouter, AI model hosts, OpenAI, Stripe, Google) as necessary to provide the Service</li>
             <li><strong>Legal Requirements:</strong> When required by law, court order, or legal process</li>
             <li><strong>Safety & Rights:</strong> To protect the rights, property, or safety of ChristianAI, our users, or others</li>
             <li><strong>Business Transfers:</strong> In connection with a merger, sale, or acquisition (users will be notified)</li>
@@ -275,13 +286,12 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>10.2 Website</h3>
           <p>
-            Our website (talktojesustoday.com) may use essential cookies for basic functionality. We do not use:
+            Our website (talktojesustoday.com) uses Google Analytics cookies to count visits and clicks. We do not use:
           </p>
           <ul>
             <li>Third-party advertising cookies</li>
-            <li>Analytics cookies (no Google Analytics, etc.)</li>
             <li>Social media tracking pixels</li>
-            <li>Marketing or behavioral tracking cookies</li>
+            <li>Marketing cookies</li>
           </ul>
         </section>
 
