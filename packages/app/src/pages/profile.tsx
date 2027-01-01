@@ -33,7 +33,7 @@ export function ProfilePage() {
       (opt: PreferenceOptionItem) => opt.value === value,
     );
 
-    return option?.label || value;
+    return option?.label ?? "Not set";
   };
 
   return (

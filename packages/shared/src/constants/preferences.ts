@@ -15,13 +15,7 @@ export const PREFERENCE_OPTIONS = {
     { value: "conversational", label: "Conversational & Approachable" },
     { value: "warm", label: "Warm & Nurturing" },
   ] as const,
-  bible_translation: [
-    { value: "NIV", label: "NIV (New International Version)" },
-    { value: "ESV", label: "ESV (English Standard Version)" },
-    { value: "KJV", label: "KJV (King James Version)" },
-    { value: "NLT", label: "NLT (New Living Translation)" },
-    { value: "MSG", label: "MSG (The Message)" },
-  ] as const,
+  bible_translation: [{ value: "KJV", label: "KJV (King James Version)" }] as const,
   theme: [
     { value: "light", label: "Light" },
     { value: "dark", label: "Dark" },
