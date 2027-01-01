@@ -28,6 +28,7 @@ let reply = "Peace.";
 let opening = "";
 let modelStopped = false;
 let historyFails = false;
+let unanswered = false;
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const realFetch = globalThis.fetch;
@@ -79,7 +80,8 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     return json({});
   }
   if (historyFails) return json({ message: "down" }, 500);
-  const rows = url.searchParams.get("order") === "timestamp.desc" ? stored.toReversed() : stored;
+  const all = unanswered ? [...stored, { role: "user", content: "new question" }] : stored;
+  const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
 afterAll(() => {
@@ -100,6 +102,7 @@ beforeEach(() => {
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
+  unanswered = false;
   modelStopped = false;
   reply = "Peace.";
   opening = "";
@@ -161,4 +164,11 @@ test("without the chat history there is an error, not an answer that forgot it",
   historyFails = true;
   expect((await converse()).status).toBe(500);
   expect(sentToModel).toEqual([]);
+});
+
+test("asking again after no answer does not save or send the question twice", async () => {
+  unanswered = true;
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["assistant"]);
+  expect(sentToModel.filter((m) => m.content === "new question")).toHaveLength(1);
 });
