@@ -69,7 +69,7 @@ export function NewConversationPage() {
     createConversation.mutate(person, {
       onError: () => setStarting(""),
       onSuccess: ({ id }) => {
-        keepFirstChat(slug, {});
+        keepFirstChat(slug, { ...readFirstChats()[slug], draft: undefined });
         navigate(`/chats/${id}`, { replace: true, state: { initialMessage: text } });
       },
     });

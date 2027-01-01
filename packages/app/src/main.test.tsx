@@ -40,7 +40,9 @@ async function answer(path: string, init?: RequestInit) {
   if (path === "/figures/jesus") return Response.json({ data: jesus });
   if (path === "/conversations/first") {
     firstChats.push(init?.body as string);
-    return Response.json({ data: { id: chat.id } }, { status: firstChatStatus });
+    const { proof } = JSON.parse(init?.body as string);
+    const id = proof === "ab" ? chat.id : `saved ${proof}`;
+    return Response.json({ data: { id } }, { status: firstChatStatus });
   }
   if (path === "/conversations" && init?.method === "POST") {
     chats.unshift({ ...chat, title: "", updated_at: "2027-01-01" });
@@ -317,39 +319,57 @@ test("a line picked on the landing page waits in the field after sign-in", async
   expect((field as HTMLTextAreaElement).value).toBe("I feel alone.");
 });
 
-const signInAfterWriting = async (status: number) => {
+const waitingChat = (proof: string, draft: string) => ({ before: { chat: "{}", proof }, draft });
+const signInAfterWriting = async (status: number, start = "/chats/new/jesus", others = {}) => {
   useAuthStore.setState({ user: null });
   await screen.findByRole("button", { name: "Continue with Google" });
-  sessionStorage.setItem("start-at", "/chats/new/jesus");
+  sessionStorage.setItem("start-at", start);
   sessionStorage.setItem(
     "first-chats",
-    JSON.stringify({ jesus: { before: { chat: "{}", proof: "ab" }, draft: "And tomorrow?" } }),
+    JSON.stringify({ jesus: waitingChat("ab", "And tomorrow?"), ...others }),
   );
   firstChatStatus = status;
   signIn();
   useAuthStore.setState({ user: { id: "new" } as User });
 };
+const waiting = () => JSON.parse(sessionStorage.getItem("first-chats") ?? "{}");
+const draftShown = (text: string) =>
+  waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(text));
 
-test("what a visitor wrote is saved after sign-in, and the message that waited is sent", async () => {
-  const [before, saves] = [sent.length, firstChats.length];
+test("what a visitor wrote is saved after sign-in, and the unsent text waits in that chat", async () => {
+  const before = firstChats.length;
   await signInAfterWriting(200);
-  await waitFor(() => expect(sent).toHaveLength(before + 1));
-  expect(sent.at(-1)).toContain("And tomorrow?");
-  expect(location.pathname).toBe(`/chats/${chat.id}`);
-  expect(firstChats.slice(saves)).toEqual(['{"chat":"{}","proof":"ab"}']);
-  expect(sessionStorage.getItem("first-chats")).not.toMatch(/proof|tomorrow/);
+  await waitFor(() => expect(location.pathname).toBe(`/chats/${chat.id}`));
+  await draftShown("And tomorrow?");
+  expect(firstChats.slice(before)).toEqual(['{"chat":"{}","proof":"ab"}']);
+  expect(waiting().jesus).toEqual({});
+
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sent.at(-1)).toContain("And tomorrow?"));
+  expect(JSON.stringify(waiting())).not.toContain("tomorrow");
 });
 
-test("the copy stays when saving fails, and goes when the server never takes it", async () => {
+test("two chats are both saved, and each keeps its own unsent text", async () => {
+  await signInAfterWriting(200, "/home", { moses: waitingChat("cd", "Were you afraid?") });
+  await waitFor(() => expect(location.pathname).toBe(`/chats/${chat.id}`));
+  await draftShown("And tomorrow?");
+  expect(waiting()["saved cd"].draft).toBe("Were you afraid?");
+});
+
+test("the copy stays when saving fails, also after a new message", async () => {
   await signInAfterWriting(500);
   await screen.findByText(/Reload the page to try again/);
-  expect(sessionStorage.getItem("first-chats")).toContain("proof");
+  await draftShown("And tomorrow?");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(location.pathname).toBe(`/chats/${chat.id}`));
+  expect(waiting().jesus).toEqual({ before: { chat: "{}", proof: "ab" } });
+});
 
+test("the copy goes when the server never takes it, and the unsent text stays", async () => {
   await signInAfterWriting(400);
   await screen.findByText("Your first messages could not be saved.");
-  expect(sessionStorage.getItem("first-chats")).not.toContain("proof");
-  const field = await screen.findByRole("textbox", { name: "Write to Jesus" });
-  expect((field as HTMLTextAreaElement).value).toBe("And tomorrow?");
+  await draftShown("And tomorrow?");
+  expect(waiting().jesus).toEqual({ draft: "And tomorrow?" });
 });
 
 test("sign-out also forgets what was written before sign-in", async () => {

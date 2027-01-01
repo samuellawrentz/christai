@@ -1,6 +1,7 @@
 /**
  * What a visitor wrote to each person before sign-in. It waits in this browser tab only.
- * `before` is the answered part, signed by the API. `draft` is the message that was not sent.
+ * `before` is the answered part, signed by the API. `draft` is the text in the field. After sign-in
+ * the draft waits under the id of the saved chat.
  */
 export type FirstChat = { before?: { chat: string; proof: string }; draft?: string };
 
