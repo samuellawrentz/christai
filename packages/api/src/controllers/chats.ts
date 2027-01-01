@@ -140,7 +140,6 @@ export const chats = (app: AppType) => {
           }
         },
         async onFinish({ text, usage, steps, finishReason }) {
-          if ((await savingUserMessage).error) return;
           if (!text.trim()) {
             log.chat.error("Model returned no text", { conversationId, finishReason });
             return;
