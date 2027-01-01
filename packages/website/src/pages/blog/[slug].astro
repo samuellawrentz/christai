@@ -13,7 +13,7 @@ export async function getStaticPaths() {
 }
 
 const { post, posts } = Astro.props;
-const { title, description, pubDate, tags = [] } = post.data;
+const { title, description, pubDate, author, tags = [] } = post.data;
 const { Content } = await post.render();
 
 const image = getImage(post);
@@ -30,7 +30,7 @@ const related = posts
   .slice(0, 3);
 ---
 
-<BaseLayout title={title} description={description} image={image?.src} url={`/blog/${post.slug}/`}>
+<BaseLayout title={title} description={description} image={image?.src} url={`/blog/${post.slug}/`} article={{ headline: title, published: pubDate, author }}>
   <main>
     <article>
       <header>
