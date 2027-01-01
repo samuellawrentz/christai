@@ -99,7 +99,7 @@ export const conversations = (app: AppType) => {
       if (existing) {
         return {
           share_token: existing.share_token,
-          share_url: `https://app.christianai.world/share/${existing.share_token}`,
+          share_url: `https://app.talktojesustoday.com/share/${existing.share_token}`,
         };
       }
 
@@ -119,7 +119,7 @@ export const conversations = (app: AppType) => {
 
       return {
         share_token: data.share_token,
-        share_url: `https://app.christianai.world/share/${data.share_token}`,
+        share_url: `https://app.talktojesustoday.com/share/${data.share_token}`,
       };
     })
     .delete("/conversations/:id", async ({ supabase, params }) => {

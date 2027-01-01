@@ -112,7 +112,7 @@ export function usePublicShare(shareId: string) {
   return useQuery({
     queryKey: ["public-share", shareId],
     queryFn: async () => {
-      const baseUrl = import.meta.env.VITE_API_URL || "https://api.christianai.world";
+      const baseUrl = import.meta.env.VITE_API_URL || "https://api.talktojesustoday.com";
       const response = await fetch(`${baseUrl}/public/share/${shareId}`);
 
       if (!response.ok) {

@@ -9,7 +9,7 @@ import { APIError } from "./query-client";
 import { supabase } from "./supabase";
 
 // API utility for making authenticated requests to your backend
-const baseUrl = import.meta.env.VITE_API_URL || "https://api.christianai.world";
+const baseUrl = import.meta.env.VITE_API_URL || "https://api.talktojesustoday.com";
 
 async function authenticatedRequest<T = unknown>(
   endpoint: string,

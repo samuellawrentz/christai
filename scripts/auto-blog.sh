@@ -82,7 +82,7 @@ git checkout -b "$BRANCH"
 
 # Generate blog content and image with Claude
 echo "Generating blog and image with Claude..."
-claude -p "You are creating a blog post for ChristianAI (christianai.world), an AI platform for spiritual conversations with biblical figures.
+claude -p "You are creating a blog post for ChristianAI (talktojesustoday.com), an AI platform for spiritual conversations with biblical figures.
 
 TASK 1: Create the blog post file at: $BLOG_FILE
 
@@ -101,7 +101,7 @@ Then write engaging, SEO-optimized content (1500-2000 words) that:
 - Opens with a compelling hook
 - Uses H2 and H3 headers for structure
 - Includes relevant Bible verse references as links to biblegateway.com
-- Links to ChristianAI app (https://app.christianai.world) where relevant
+- Links to ChristianAI app (https://app.talktojesustoday.com) where relevant
 - Ends with a short prayer
 - Links to related blog posts at the end (use /blog/how-moses-spoke-with-god/, /blog/how-to-talk-to-god-in-this-ai-era/, etc)
 

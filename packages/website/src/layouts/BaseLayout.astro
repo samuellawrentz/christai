@@ -17,7 +17,7 @@ export interface Props {
 }
 
 const { title, description, image, url, showHero = false, faqSchema } = Astro.props;
-const canonicalUrl = url || new URL(Astro.request.url).origin + Astro.url.pathname;
+const canonicalUrl = new URL(url || Astro.url.pathname, Astro.site).href;
 const siteUrl = new URL(Astro.request.url).origin;
 const defaultDescription = "Chat with 14 biblical figures including Jesus, Moses, David, and Paul. AI-powered conversations for spiritual guidance and biblical wisdom.";
 const defaultImage = "/og_image.png";
