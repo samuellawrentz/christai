@@ -16,6 +16,7 @@ import { useStickToBottom } from "use-stick-to-bottom";
 import { EmptyState } from "@/components/empty-state";
 import { useCreateConversation } from "@/hooks/use-conversations";
 import { useFigure } from "@/hooks/use-figures";
+import { queryClient } from "@/lib/query-client";
 
 export function NewConversationPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -36,6 +37,12 @@ export function NewConversationPage() {
 
     try {
       const newConversation = await createConversation.mutateAsync(figure.id);
+      // A new chat is empty: fill the cache so the first message goes out without two more requests.
+      queryClient.setQueryData(["conversations", newConversation.id], {
+        ...newConversation,
+        figures: figure,
+      });
+      queryClient.setQueryData(["conversations", newConversation.id, "messages"], []);
       // Navigate to conversation page with initial message in router state
       navigate(`/chats/${newConversation.id}`, {
         replace: true,
