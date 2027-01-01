@@ -27,7 +27,10 @@ import { useAuth } from "@/shared/hooks/use-auth";
 import { textOf } from "@/utils/message-adapter";
 
 const FREE_ANSWERS = 2;
-const SIGN_IN = "Sign in to keep talking. Your messages come with you.";
+// Inside another app Google refuses sign-in, and Safari or Chrome cannot see this tab's messages.
+const SIGN_IN = refusedByGoogle(navigator.userAgent)
+  ? "To keep talking, open this page in Safari or Chrome and sign in there."
+  : "Sign in to keep talking. Your messages come with you.";
 /** The API sends one of these reasons when it does not answer. */
 const REASONS: Record<string, string> = {
   "sign-in": SIGN_IN,
