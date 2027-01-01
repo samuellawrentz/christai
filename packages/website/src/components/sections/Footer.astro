@@ -1,9 +1,11 @@
 ---
+import Mark from '../Mark.astro';
 import { APP_URL, BRAND } from '../../brand';
 ---
 
 <footer>
   <div>
+    <Mark />
     <p>{BRAND} is an AI for Bible conversation. It does not replace church, a pastor or a counsellor.</p>
     <nav aria-label="Footer">
       <a href="/features/">Features</a>
@@ -18,7 +20,8 @@ import { APP_URL, BRAND } from '../../brand';
 <style>
   footer { background: var(--color-ink); color: #fff; padding: 3rem 1.25rem; }
   div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5rem 4rem; max-width: 78rem; margin: 0 auto; }
-  p { max-width: 30rem; }
+  div > :global(svg) { width: 2.4rem; }
+  p { flex: 1 1 18rem; max-width: 30rem; margin-right: auto; }
   nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
   a:hover { text-decoration: underline; text-underline-offset: 0.3em; }
 </style>
