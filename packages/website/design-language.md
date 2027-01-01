@@ -1,97 +1,32 @@
-# ChristianAI Design Language
+# Talk to Jesus: website design
 
-## Direction: Sacred Editorial
+The idea is a chapel window. Jesus stands in the middle pane, the visitor speaks on the left, and his words answer on the right.
 
-A refined, timeless aesthetic that evokes ancient manuscripts and sacred texts while remaining modern and accessible.
+## Colours
 
-## Color Palette
+All colours are variables in `src/styles/global.css`. Use the variables in pages and components. The logo, icons, share image, `theme-color` and `site.webmanifest` hold copies of the values.
 
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `--color-parchment` | #f7f3eb | Background, base |
-| `--color-ink` | #1a1612 | Primary text, dark sections |
-| `--color-ochre` | #c4a35a | Accents, highlights, buttons |
-| `--color-ochre-light` | #d4b876 | Light accent variant |
-| `--color-terracotta` | #b85c38 | Secondary accent, gradients |
-| `--color-forest` | #2d4a3e | Tertiary accent |
-| `--color-stone` | #8b8577 | Muted text, dividers |
-| `--color-warm-gray` | #6b6459 | Body text |
-| `--color-cream` | #faf8f3 | Card backgrounds, sections |
+- `blue`: links, buttons, the answer pane
+- `lemon`: the main button on blue, the closing section
+- `green`: small areas of glass
+- `sky`: quiet sections and Bible quotes
+- `wall`: page background
+- `ink`: text, dark sections and the lead between panes
+- `soft`: longer text
 
-## Typography
+## Type
 
-- **Headlines**: Baskervville (serif) - elegant, editorial
-- **Body**: Esteban (serif) - readable, warm
-- **Tracking**: Wide letter-spacing (0.3em) for eyebrow text
-- **Italics**: Used for emphasis in headlines ("Biblical *Figures*")
+- Texturina for headings, names and Bible verses
+- Atkinson Hyperlegible Next for everything else
 
-## Visual Elements
+Both are in `public/fonts`.
 
-### Ornamental Dividers
-```css
-.sacred-divider /* Gradient lines with centered symbol (✹) */
-```
+## Shapes
 
-### Texture Overlay
-Subtle noise texture at 3% opacity for depth.
+- Pictures sit in an arched window with an `ink` border.
+- Things that people say have a speech bubble shape: round corners, except bottom left.
+- The logo is a speech bubble with a cross (`src/components/Mark.astro`). On a dark background the bubble is `lemon` and the cross is `ink`.
 
-### Corner Accents
-L-shaped borders on hover states for figure cards.
+## Words
 
-### Gradient Sacred
-```css
---gradient-sacred: linear-gradient(135deg, var(--color-ochre) 0%, var(--color-terracotta) 100%);
-```
-
-## Components
-
-### Buttons
-- `.btn-sacred` - Gradient background, no border-radius, shine animation on hover
-- Baskervville font, 1.125rem
-
-### Figure Cards
-- 3:4 aspect ratio
-- Gradient overlay from bottom
-- Scale + corner accent animation on hover
-- Radial gradient mask for faded hero images
-
-### FAQ
-- Two-column layout (sticky header left, items right)
-- Expandable details with chevron rotation
-- Border with ochre tint
-
-### Section Headers
-- Eyebrow text (uppercase, ochre, wide tracking)
-- Large headline with italic accent word
-- Optional ornamental divider below
-
-## Animation
-
-### Fade In Up
-```css
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-```
-
-### Staggered Children
-Sequential delays (0.1s increments) for grid items.
-
-### Hover States
-- Cards: translateY(-8px) + scale(1.02)
-- Images: scale(1.1) over 700ms
-- Buttons: translateY(-2px) + box-shadow
-
-## Layout Patterns
-
-- Full-bleed hero with contained content
-- Alternating background colors (parchment → cream → parchment → ink)
-- Container max-widths: 3xl-6xl depending on content
-- Generous vertical padding (py-24 lg:py-32)
-
-## Responsive
-
-- Mobile: Horizontal scroll for figure gallery
-- Desktop: 7-column grid for figures
-- Text scales from 4xl → 5xl → 6xl/7xl for headlines
+Use short, plain sentences. Say that an AI answers. Do not claim user numbers, security levels or features that are not true today.
