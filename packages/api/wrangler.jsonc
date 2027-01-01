@@ -1,0 +1,11 @@
+{
+  "name": "christianai-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // prompt-builder.ts reads these with node:fs; on Workers they are served from /bundle.
+  "base_dir": ".",
+  "find_additional_modules": true,
+  "rules": [{ "type": "Text", "globs": ["src/prompts/**/*.md"] }]
+}

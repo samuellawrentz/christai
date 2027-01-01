@@ -34,6 +34,8 @@ const createApp = () => {
           "https://www.christianai.world",
           "https://app.christianai.world",
           "http://localhost:8081",
+          // Lets a workers.dev copy of the app call the API before DNS moves.
+          ...(process.env.EXTRA_CORS_ORIGIN ? [process.env.EXTRA_CORS_ORIGIN] : []),
         ],
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization"],
