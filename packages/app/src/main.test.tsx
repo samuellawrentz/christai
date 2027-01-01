@@ -240,7 +240,7 @@ test("an unknown address leads to the sign-in page, and to the chat when signed 
 test("a line picked on the landing page waits in the field after sign-in", async () => {
   useAuthStore.setState({ user: null });
   await screen.findByRole("button", { name: "Continue with Google" });
-  history.pushState(null, "", `/chats/new/jesus?say=${encodeURIComponent("I feel alone.")}`);
+  history.pushState(null, "", `/chats/new/jesus#say=${encodeURIComponent("I feel alone.")}`);
   fireEvent(window, new PopStateEvent("popstate"));
   await waitFor(() => expect(location.pathname).toBe("/"));
 
@@ -252,11 +252,30 @@ test("a line picked on the landing page waits in the field after sign-in", async
 test("a cancelled Google sign-in says so, once", async () => {
   const { render, cleanup } = await import("@testing-library/react");
   const { LoginPage } = await import("./pages/auth/login");
-  history.pushState(null, "", "/?error=access_denied#error=access_denied");
-  render(<LoginPage />);
-  expect(screen.getByRole("alert").textContent).toContain("You are not signed in yet");
-  expect(location.href).toBe("https://app.test/");
-  cleanup();
+  for (const address of ["/?error=access_denied", "/#error=access_denied&error_code=1"]) {
+    history.pushState(null, "", address);
+    render(<LoginPage />);
+    expect(screen.getByRole("alert").textContent).toContain("You are not signed in yet");
+    expect(location.href).toBe("https://app.test/");
+    cleanup();
+  }
+});
+
+test("inside another app the address keeps the picked line, after the sign-in is read", async () => {
+  const { act } = await import("@testing-library/react");
+  useAuthStore.setState({ user: null });
+  await screen.findByRole("button", { name: "Continue with Google" });
+  const real = navigator.userAgent;
+  const pretend = (value: string) =>
+    Object.defineProperty(navigator, "userAgent", { configurable: true, value });
+  pretend("iPhone Instagram 350.0");
+  sessionStorage.setItem("start-at", "/chats/new/jesus#say=x");
+  history.replaceState(history.state, "", "/?code=abc");
+  act(() => useAuthStore.setState({ loading: true }));
+  expect(location.search).toBe("?code=abc");
+  act(() => useAuthStore.setState({ loading: false }));
+  expect(location.pathname + location.hash).toBe("/chats/new/jesus#say=x");
+  pretend(real);
 });
 
 test("only the browsers inside other apps get the hint about Google", async () => {

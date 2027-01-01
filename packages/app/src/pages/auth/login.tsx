@@ -9,7 +9,7 @@ const isDev = window.location.hostname === "localhost";
 export const refusedByGoogle = (userAgent: string) =>
   /FBAN|FBAV|Instagram|TikTok|musical_ly|Snapchat|; wv\)/.test(userAgent);
 // Google sends people back with this when they cancel or something fails.
-const signInFailed = () => new URLSearchParams(window.location.search).has("error");
+const signInFailed = () => /[?#&]error=/.test(window.location.search + window.location.hash);
 
 export function LoginPage() {
   const [email, setEmail] = useState("");
@@ -19,14 +19,16 @@ export function LoginPage() {
     signInFailed() ? "You are not signed in yet. Press the button to try again." : "",
   );
   const inOtherApp = refusedByGoogle(navigator.userAgent);
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const { signIn, signUp, signInWithGoogle, loading: readingAddress } = useAuth();
 
-  // A reload must not show the old message again.
+  // Wait until the sign-in result is read from the address.
   useEffect(() => {
+    if (readingAddress) return;
+    // A reload must not show the old message again.
     if (signInFailed()) window.history.replaceState(window.history.state, "", "/");
     // "Open in Safari" takes the address along: keep the person and the line in it.
     if (inOtherApp) window.history.replaceState(window.history.state, "", getStart());
-  }, [inOtherApp]);
+  }, [inOtherApp, readingAddress]);
 
   const run = async (action: () => Promise<{ error: Error | null }>, done = "") => {
     setLoading(true);

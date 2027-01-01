@@ -9,7 +9,7 @@ import {
   PromptInputTextarea,
 } from "@christianai/ui";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Window } from "@/components/window";
 import { useCreateConversation } from "@/hooks/use-conversations";
@@ -36,8 +36,9 @@ const TO_OTHERS = [
 export function NewConversationPage() {
   const { slug = "jesus" } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  // The line a visitor picked on the landing page. It waits in the field until they send it.
-  const picked = useSearchParams()[0].get("say") ?? "";
+  // The line a visitor picked on the landing page waits in the field until they send it.
+  // It is personal, so it comes after the #: no server or log gets that part of an address.
+  const picked = new URLSearchParams(useLocation().hash.slice(1)).get("say") ?? "";
   const [input, setInput] = useState(TO_JESUS.includes(picked) ? picked : "");
   const [starting, setStarting] = useState("");
   const { data: figure, isError, refetch } = useFigure(slug);
