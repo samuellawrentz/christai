@@ -162,7 +162,11 @@ test("an answer goes on while another chat is open", async () => {
   await screen.findByText("I am with");
   expect(screen.queryAllByRole("alert").length).toBe(0);
 
-  modelSends(words(" you."), { type: "text-end", id: "t" }, { type: "finish" });
+  modelSends(
+    words(" you."),
+    { type: "text-end", id: "t" },
+    { type: "finish", finishReason: "stop" },
+  );
   connectionEnds();
   await screen.findByText("I am with you.");
   expect(sent).toHaveLength(1);
@@ -237,7 +241,10 @@ test("Ask again sends the question again when no answer was saved", async () => 
 
   askAgain();
   await waitFor(() => expect(sent).toHaveLength(6));
-  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Now."), { type: "finish" });
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("Now."), {
+    type: "finish",
+    finishReason: "stop",
+  });
   connectionEnds();
   await screen.findByText("Now.");
   await waitFor(() => expect(screen.queryAllByRole("alert").length).toBe(0));
@@ -255,7 +262,10 @@ test("Ask again does nothing when the user wrote something new in the meantime",
   await write("How?");
   go();
   await messagesWait;
-  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("So."), { type: "finish" });
+  modelSends({ type: "start" }, { type: "text-start", id: "t" }, words("So."), {
+    type: "finish",
+    finishReason: "stop",
+  });
   connectionEnds();
   await screen.findByText("So.");
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));

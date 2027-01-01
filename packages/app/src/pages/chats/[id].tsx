@@ -67,14 +67,15 @@ function openChat(id: string, messages: UIMessage[]) {
       id,
       messages,
       transport: transportWith((async (url, init) => {
-        httpStatus = 0;
         const response = await fetch(url, init);
         httpStatus = response.status;
         return response;
       }) as typeof fetch),
       // The first answer also gives the chat its title.
-      onFinish: ({ message, isError }) => {
-        if (isError || !textOf(message).trim()) tellNoAnswer("member", httpStatus);
+      onFinish: ({ message, finishReason }) => {
+        // The API sends the reason last: without it the answer broke off.
+        if (!finishReason || !textOf(message).trim()) tellNoAnswer("member", httpStatus);
+        httpStatus = 0;
         queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
         queryClient.invalidateQueries({ queryKey: ["conversations", id] });
       },
