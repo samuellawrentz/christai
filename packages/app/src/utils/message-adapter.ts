@@ -15,3 +15,9 @@ export function convertToUIMessages(dbMessages: Message[]): UIMessage[] {
     ],
   }));
 }
+
+/** All the words of a message. The model can write, look up a verse, then write on in a new part. */
+export const textOf = (message: UIMessage) =>
+  message.parts
+    .flatMap((part) => (part.type === "text" && part.text.trim() ? part.text : []))
+    .join("\n\n");
