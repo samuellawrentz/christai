@@ -1,30 +1,39 @@
 import type { UserPreferences } from "@christianai/shared/types/api/models";
-import { useUser } from "./use-user";
+import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { usersApi } from "../lib/api";
+import { USER_QUERY_KEY, useUser } from "./use-user";
 
+const SAVING = ["save-preference"];
+
+/** `preferences` already holds the choices that are still on their way to the API. */
 export const usePreferences = () => {
-  const { user, loading, updatePreferences, isSaving } = useUser();
+  const { user } = useUser();
+  const queryClient = useQueryClient();
+  const onTheirWay = useMutationState({
+    filters: { mutationKey: SAVING, status: "pending" },
+    select: ({ state }) => state.variables as UserPreferences,
+  });
 
-  // Check if user has ALL preferences set
-  const hasPreferences = !!(
-    user?.preferences?.pronouns &&
-    user?.preferences?.age_group &&
-    user?.preferences?.tone
-  );
+  const { mutate } = useMutation({
+    mutationKey: SAVING,
+    // The API replaces all preferences. So one request at a time, each built on what is saved now,
+    // also from another device.
+    scope: { id: "preferences" },
+    mutationFn: async (change: UserPreferences) => {
+      const { preferences } = await usersApi.getMe();
+      return usersApi.updatePreferences({ ...preferences, ...change });
+    },
+    onSuccess: (saved) => queryClient.setQueryData(USER_QUERY_KEY, saved),
+    // Light or dark can stay on this device, so that message is about the account.
+    onError: (_, change) =>
+      toast.error(
+        "theme" in change
+          ? "Light or dark was not saved to your account. Try again."
+          : "Your choice was not saved. Try again.",
+      ),
+  });
 
-  const savePreferences = async (preferences: UserPreferences) => {
-    try {
-      await updatePreferences(preferences);
-    } catch (error) {
-      console.error("Failed to save preferences:", error);
-      throw error;
-    }
-  };
-
-  return {
-    user,
-    loading,
-    hasPreferences,
-    savePreferences,
-    saving: isSaving,
-  };
+  const preferences: UserPreferences = Object.assign({}, user?.preferences, ...onTheirWay);
+  return { user, preferences, savePreference: mutate };
 };

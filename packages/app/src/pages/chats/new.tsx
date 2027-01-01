@@ -13,7 +13,6 @@ import { toast } from "sonner";
 import { Opening, TO_JESUS } from "@/components/opening";
 import { useCreateConversation } from "@/hooks/use-conversations";
 import { useFigure } from "@/hooks/use-figures";
-import { usePreferences } from "@/hooks/use-preferences";
 import { ChatLayout } from "@/layouts/chat-layout";
 import { keepFirstChat, readFirstChats } from "@/lib/first-chats";
 
@@ -28,7 +27,6 @@ export function NewConversationPage() {
   );
   const [starting, setStarting] = useState("");
   const { data: figure, isError, refetch } = useFigure(slug);
-  const { loading: userLoading, hasPreferences } = usePreferences();
   const createConversation = useCreateConversation();
 
   const isJesus = slug === "jesus";
@@ -91,12 +89,7 @@ export function NewConversationPage() {
           </PromptInputFooter>
         </PromptInput>
         <p className="text-center text-sm text-muted-foreground lg:text-left">
-          An AI answers. Check what it says against your Bible.{" "}
-          {!userLoading && !hasPreferences && (
-            <Link to="/profile" className="text-primary underline underline-offset-4">
-              Choose how it speaks to you
-            </Link>
-          )}
+          An AI answers. Check what it says against your Bible.
         </p>
       </div>
     </ChatLayout>

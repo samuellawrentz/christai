@@ -4,8 +4,8 @@ import React, { type ComponentType, lazy, type ReactNode, Suspense } from "react
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "sonner";
+import { usePreferences } from "./hooks/use-preferences";
 import { useTheme } from "./hooks/use-theme";
-import { useUser } from "./hooks/use-user";
 import { queryClient } from "./lib/query-client";
 import { LoginPage } from "./pages/auth/login";
 import { getStart, ProtectedRoute } from "./pages/auth/protected-route";
@@ -75,8 +75,8 @@ class PageErrorBoundary extends React.Component<{ children: ReactNode }, { faile
 }
 
 function ThemeInitializer() {
-  const { user } = useUser();
-  useTheme(user?.preferences);
+  const { preferences } = usePreferences();
+  useTheme(preferences);
 
   // Theme is initialized by the hook on mount
   return null;

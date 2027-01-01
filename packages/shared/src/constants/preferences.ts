@@ -11,9 +11,9 @@ export const PREFERENCE_OPTIONS = {
     { value: "senior", label: "Senior (thoughtful approach)" },
   ] as const,
   tone: [
-    { value: "formal", label: "Formal & Reverent" },
-    { value: "conversational", label: "Conversational & Approachable" },
-    { value: "warm", label: "Warm & Nurturing" },
+    { value: "warm", label: "Warm" },
+    { value: "conversational", label: "Everyday" },
+    { value: "formal", label: "Formal" },
   ] as const,
   bible_translation: [{ value: "KJV", label: "KJV (King James Version)" }] as const,
   theme: [

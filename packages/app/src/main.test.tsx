@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { User } from "@supabase/supabase-js";
 
-const user = { id: "new", email: "new@example.com", preferences: null };
+const user = { id: "new", email: "new@example.com", preferences: null as object | null };
 const jesus = { id: 1, slug: "jesus", display_name: "Jesus Christ", is_active: true };
 const chat = {
   id: "3f0c1b52-7c0e-4f6e-9a55-0d6b6a1c9e11",
@@ -27,6 +27,7 @@ let told: string[] = [];
 let cookies: string | undefined;
 let saved: object[] = [];
 let messagesFail = false;
+let preferencesFail = 0;
 let messagesWait: Promise<void> | undefined;
 let modelSends: (...events: object[]) => void;
 let connectionEnds: () => void;
@@ -39,6 +40,11 @@ async function answer(path: string, init?: RequestInit) {
     return new Response("music");
   }
   if (path === "/auth/v1/logout") return new Response(null, { status: 204 });
+  if (path === "/users/me" && init?.method === "PATCH") {
+    if (preferencesFail-- > 0) return Response.json({ message: "down" }, { status: 500 });
+    // Like the database: what comes in takes the place of all that was there.
+    Object.assign(user, JSON.parse(init.body as string));
+  }
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
   if (path === "/figures/jesus") return Response.json({ data: jesus });
@@ -142,8 +148,8 @@ test("a new account can write to Jesus at once, without questions first", async 
   await import("./main");
 
   await screen.findByRole("heading", { name: "What’s on your heart?" });
-  // This link shows only after the app knows that the account has no preferences.
-  await screen.findByRole("link", { name: "Choose how it speaks to you" });
+  await waitFor(() => expect(queryClient.getQueryData<User>(["user", "me"])?.id).toBe("new"));
+  expect(screen.queryByText(/speaks? to you/)).toBeNull();
   expect(screen.queryAllByRole("dialog").length).toBe(0);
 
   fireEvent.click(screen.getByRole("button", { name: "I feel alone." }));
@@ -325,6 +331,65 @@ test("the music plays until the user turns it off, and the app remembers that", 
   fireEvent.click(screen.getAllByRole("button", { name: "Turn music on" })[0] as HTMLElement);
   fireEvent.click(document.body);
   await waitFor(() => expect(music).toBe("playing"));
+});
+
+const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const isOn = (name: string) =>
+  screen.getByRole("button", { name }).getAttribute("aria-pressed") === "true";
+
+test("on the preferences page each tap saves, and a second tap takes it back", async () => {
+  visit("/profile");
+  await screen.findByRole("heading", { name: "Preferences" });
+  tap("Formal");
+  tap("Child (simpler language)");
+  await waitFor(() => expect(user.preferences).toEqual({ tone: "formal", age_group: "child" }));
+
+  await waitFor(() => expect(isOn("Formal")).toBe(true));
+  tap("Formal");
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "child" }));
+});
+
+test("a choice that was not saved goes back, and does not touch the next one", async () => {
+  preferencesFail = 1;
+  tap("Warm");
+  tap("Everyday");
+  await screen.findByText("Your choice was not saved. Try again.");
+  await waitFor(() =>
+    expect(user.preferences).toEqual({ age_group: "child", tone: "conversational" }),
+  );
+
+  preferencesFail = 2;
+  tap("Warm");
+  tap("Formal");
+  await waitFor(() => expect(preferencesFail).toBe(0));
+  await waitFor(() => expect(isOn("Everyday")).toBe(true));
+  expect(isOn("Warm") || isOn("Formal")).toBe(false);
+});
+
+test("a choice made on another device stays", async () => {
+  user.preferences = { age_group: "senior" };
+  tap("Warm");
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" }));
+});
+
+test("the switch in the menu and the preferences page agree on light and dark", async () => {
+  const isDark = () => document.documentElement.classList.contains("dark");
+  tap("Light");
+  await waitFor(() => expect(user.preferences).toMatchObject({ theme: "light" }));
+  await waitFor(() => expect(isDark()).toBe(false));
+
+  visit("/figures");
+  fireEvent.click(await screen.findByRole("button", { name: "Dark colours" }));
+  await waitFor(() => expect(user.preferences).toMatchObject({ theme: "dark" }));
+  visit("/profile");
+  await screen.findByRole("heading", { name: "Preferences" });
+  expect(isDark()).toBe(true);
+  expect(isOn("Dark")).toBe(true);
+
+  preferencesFail = 1;
+  tap("Light");
+  await screen.findByText("Light or dark was not saved to your account. Try again.");
+  await waitFor(() => expect(isDark()).toBe(true));
 });
 
 test("sign-out clears the chats from memory", async () => {
