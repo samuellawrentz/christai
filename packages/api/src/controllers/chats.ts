@@ -1,17 +1,13 @@
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { stepCountIs, streamText } from "ai";
 import { t } from "elysia";
 import type { AppType } from "../app";
 import { log } from "../libs/logger";
+import { openrouter, PRIVATE_HOSTS } from "../libs/openrouter";
 import { buildSystemPrompt } from "../services/prompt-builder";
 import { generateConversationTitle } from "../services/title-generator";
 import { createBibleTools } from "../tools";
 
-const openrouter = createOpenRouter({
-  apiKey: process.env.OPENROUTER_API_KEY!,
-});
-
-const MODEL = "openai/gpt-oss-120b";
+const MODEL = "deepseek/deepseek-v4.1-flash-1214";
 const MESSAGE_HISTORY_LIMIT = 10;
 const MAX_STEPS = 3; // tool calls + final response
 
@@ -115,8 +111,8 @@ export const chats = (app: AppType) => {
       const result = streamText({
         abortSignal: abort.signal,
         model: openrouter.chat(MODEL, {
-          reasoning: { effort: "low" },
-          provider: { sort: "latency" },
+          extraBody: { reasoning: { enabled: false } },
+          provider: { ...PRIVATE_HOSTS, order: ["friendli", "fireworks"] },
         }),
         messages,
         tools: bibleTools,
@@ -142,8 +138,10 @@ export const chats = (app: AppType) => {
             });
           }
         },
-        async onFinish({ text, usage, steps, finishReason }) {
-          if (!text.trim()) {
+        async onFinish({ usage, steps, finishReason }) {
+          // The model often writes before it looks up a verse, so every step can hold words.
+          const text = steps.flatMap((step) => step.text.trim() || []).join("\n\n");
+          if (!text) {
             log.chat.error("Model returned no text", { conversationId, finishReason });
             return;
           }
