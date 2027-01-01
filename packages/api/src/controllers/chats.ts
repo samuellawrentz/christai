@@ -4,7 +4,7 @@ import { log } from "../libs/logger";
 import { streamAnswer } from "../libs/model";
 import { buildSystemPrompt } from "../services/prompt-builder";
 import { generateConversationTitle } from "../services/title-generator";
-import { createBibleTools, pastChats } from "../tools";
+import { createBibleTools, mayRemember, pastChats } from "../tools";
 
 const MODEL = "deepseek/deepseek-v4.1-flash-1214";
 export const ANSWER_SETTINGS = {
@@ -30,7 +30,7 @@ export const chats = (app: AppType) => {
       });
 
       const past = pastChats(supabase, userId, conversationId);
-      const [conversationResult, { data: userData }, historyResult, titles] = await Promise.all([
+      const [conversationResult, { data: userData }, historyResult, earlier] = await Promise.all([
         supabase
           .from("conversations")
           .select("id, title, figures (slug, display_name, description, is_active)")
@@ -77,6 +77,7 @@ export const chats = (app: AppType) => {
       }
       const userPreferences = userData?.preferences || {};
 
+      const titles = userData && mayRemember(userPreferences) ? earlier : "";
       const tools = { ...createBibleTools(), ...(titles && past.tools) };
 
       // Build complete system prompt

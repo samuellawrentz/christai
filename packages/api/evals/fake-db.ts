@@ -59,11 +59,6 @@ export async function answerFromTables(tables: Tables, url: URL, init?: RequestI
       parts.some((part) => passes(row, part.split(".")[0]!, part.slice(part.indexOf(".") + 1))),
     );
   }
-  if (init?.method === "PATCH") {
-    const change = JSON.parse(init.body as string);
-    for (const { id } of found) Object.assign(rows.find((row) => row.id === id)!, change);
-    return Response.json(isOne ? found[0] : found);
-  }
   if (order) {
     const [by, way] = order.split(".") as [string, string];
     const sign = way === "desc" ? -1 : 1;

@@ -1,3 +1,4 @@
+import type { UserPreferences } from "@christianai/shared/types/api/models";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { log } from "../libs/logger";
 import type { ChatTool } from "../libs/model";
@@ -15,10 +16,14 @@ const cut = (text: string) =>
 const searchWords = (words: string) =>
   (words.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).filter((word) => word.length > 1).slice(0, MAX_WORDS);
 
+export const mayRemember = ({ age_group, memory }: UserPreferences) =>
+  age_group !== "child" && memory !== "off";
+
 /** The chats of one user, without deleted ones and without the chat that is open. */
 export function pastChats(supabase: SupabaseClient, userId: string, openChatId: string) {
   /** The part of the system prompt with the last titles. Empty for a first chat. */
   const titles = async () => {
+    if (process.env.PAST_CHATS === "off") return "";
     const { data, error } = await supabase
       .from("conversations")
       .select("title, created_at, last_message_at, figures (display_name)")
@@ -32,8 +37,10 @@ export function pastChats(supabase: SupabaseClient, userId: string, openChatId: 
     if (!data?.length) return "";
 
     const list = data.map(({ title, created_at, last_message_at, figures }) => {
-      const { display_name } = figures as unknown as { display_name: string };
-      return `- ${day(last_message_at ?? created_at)}, with ${display_name}: ${title}`;
+      // Empty when the person is no longer offered.
+      const figure = figures as unknown as { display_name: string } | null;
+      const who = figure ? `, with ${figure.display_name}` : "";
+      return `- ${day(last_message_at ?? created_at)}${who}: ${title}`;
     });
     return `
 
@@ -74,7 +81,6 @@ ${list.join("\n")}
         .eq("user_id", userId)
         .eq("role", "user")
         .neq("conversation_id", openChatId)
-        .eq("conversations.user_id", userId)
         .eq("conversations.is_deleted", false);
       if (words.length) query = query.or(words.map((word) => `content.ilike.*${word}*`).join());
       const { data, error } = await query.order("timestamp", { ascending: false }).limit(MAX_FOUND);
