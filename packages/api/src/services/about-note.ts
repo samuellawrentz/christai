@@ -24,6 +24,8 @@ You get the old note and the new messages of the user as JSON. Write the new not
 
 Write only the note, without a title and without a list.`;
 
+type Change = { preferences?: UserPreferences; about_note?: string | null };
+
 const isOff = () => process.env.ABOUT_NOTE === "off";
 
 /** What the chat must read of the user. */
@@ -48,12 +50,25 @@ ${JSON.stringify(user.about_note)}
 /** What to save with it. A new time also stops a note that is being written at this moment. */
 export const noNote = () => ({ about_note: null, about_note_at: new Date().toISOString() });
 
-/** The note goes when the user deletes it, switches memory off or is a child. */
-export function withoutNote(change: { preferences?: UserPreferences; about_note?: null }) {
-  const { preferences } = change;
-  if (!preferences || (change.about_note !== null && mayRemember(preferences))) return change;
+/**
+ * What to save when the user changes their data. The note goes when they delete it, and when memory
+ * is off or the age is "Child". Nothing that they wrote until then goes into a later note.
+ */
+export async function withNoteRules(supabase: SupabaseClient, userId: string, change: Change) {
+  if (!change.preferences && change.about_note === undefined) return change;
+  const { data, error } = await supabase
+    .from("users")
+    .select("preferences")
+    .eq("id", userId)
+    .single<Pick<User, "preferences">>();
+  if (error) throw new Error(`Failed to load preferences: ${error.message}`);
+  const saved = data.preferences ?? {};
+  const preferences = change.preferences ?? saved;
+  if (change.about_note !== null && mayRemember(saved) && mayRemember(preferences))
+    return { ...change, preferences: { ...preferences, memory_from: saved.memory_from } };
+
   const gone = noNote();
-  return { preferences: { ...preferences, memory_from: gone.about_note_at }, ...gone };
+  return { ...change, ...gone, preferences: { ...preferences, memory_from: gone.about_note_at } };
 }
 
 /** Reads the messages that are new since the last note. Says if the note changed. */

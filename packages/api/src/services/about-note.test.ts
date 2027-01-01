@@ -105,8 +105,11 @@ test("nothing to keep gives an empty note, and no answer leaves the old one", as
 test("no note for a child, with memory off, or when the note is switched off", async () => {
   for (const preferences of [{ age_group: "child" }, { memory: "off" }]) {
     Object.assign(anna, { about_note: "Old note", about_note_at: OLD });
-    await change({ preferences });
-    expect(anna).toMatchObject({ about_note: null, preferences });
+    await change({ preferences, first_name: "Anna" });
+    expect(anna).toMatchObject({ about_note: null, preferences, first_name: "Anna" });
+    await refresh();
+    // What they wrote in that time stays out also later.
+    await change({ preferences: {} });
     await refresh();
   }
   anna.preferences = {};
@@ -118,12 +121,14 @@ test("no note for a child, with memory off, or when the note is switched off", a
 
 test("a deleted note does not come back from older messages", async () => {
   await refresh();
-  await change({ preferences: { tone: "warm" }, about_note: null });
+  await change({ preferences: { tone: "warm" } });
+  expect(anna).toMatchObject({ about_note: written, preferences: { tone: "warm" } });
+  await change({ about_note: null });
   expect(anna).toMatchObject({ about_note: null, preferences: { tone: "warm" } });
   await refresh();
   expect(toModel).toHaveLength(1);
 
-  await change({ preferences: { ...(anna.preferences as object), tone: "formal" } });
+  await change({ preferences: { tone: "formal" } }); // An old copy, without the time of the delete.
   await refresh();
   expect(toModel).toHaveLength(1);
 });
@@ -142,7 +147,7 @@ test("after a chat is deleted the note is written again without it", async () =>
 
 test("a note that is being written is not saved after a delete or a switch off", async () => {
   for (const meanwhile of [
-    () => change({ preferences: {}, about_note: null }),
+    () => change({ about_note: null }),
     () => change({ preferences: { memory: "off" } }),
     () => call("DELETE", `/conversations/${OPEN_CHAT}`),
   ]) {
