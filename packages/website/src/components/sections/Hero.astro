@@ -2,6 +2,7 @@
 import { APP_URL } from '../../brand';
 
 // Jesus' own words in the King James Version, the app's default translation.
+// The app keeps a picked line only if it is in TO_JESUS in packages/app/src/pages/chats/new.tsx.
 const lines = [
   { say: 'I’m worn out.', verse: 'Come unto me, all ye that labour and are heavy laden, and I will give you rest.', ref: 'Matthew 11:28' },
   { say: 'I’m afraid of what’s coming.', verse: 'Let not your heart be troubled, neither let it be afraid.', ref: 'John 14:27' },
@@ -51,6 +52,7 @@ const lines = [
   const buttons = document.querySelectorAll<HTMLButtonElement>('.say button');
   const verse = document.getElementById('verse')!;
   const ref = document.getElementById('ref')!;
+  const link = document.querySelector<HTMLAnchorElement>('.answer a')!;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   buttons.forEach((button) =>
@@ -58,6 +60,8 @@ const lines = [
       buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
       verse.textContent = button.dataset.verse!;
       ref.textContent = button.dataset.ref!;
+      // After the #, so no server gets it.
+      link.hash = `say=${encodeURIComponent(button.textContent)}`;
       for (const el of [verse, ref]) el.animate({ opacity: [0, 1] }, calm.matches ? 0 : 450);
     }),
   );
