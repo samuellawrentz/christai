@@ -1,0 +1,27 @@
+---
+import Leaf from '../Leaf.astro';
+import { APP_URL } from '../../brand';
+---
+
+<section class="closing">
+  <Leaf /><Leaf /><Leaf />
+  <div>
+    <h2>Say the first thing on your mind</h2>
+    <a class="btn" href={`${APP_URL}/chats/new/jesus`} onclick="if(window.gtag){gtag('event', 'sign_up', {source: 'final_cta'});}">Talk to Jesus</a>
+  </div>
+</section>
+
+<style>
+  .closing { position: relative; overflow: hidden; background: var(--color-lemon); padding: 5rem 1.25rem 15rem; }
+  div { position: relative; max-width: 78rem; margin: 0 auto; }
+  h2 { max-width: 12ch; margin-bottom: 2rem; font-size: var(--step-5); font-weight: 800; }
+  .closing > :global(svg) { position: absolute; right: -3rem; bottom: -3rem; width: 15rem; color: var(--color-green); rotate: -14deg; }
+  .closing > :global(svg:nth-of-type(2)) { right: 9rem; bottom: -6rem; color: var(--color-blue); rotate: 12deg; }
+  .closing > :global(svg:nth-of-type(3)) { display: none; }
+  @media (min-width: 900px) {
+    .closing { padding: 8rem 2rem; }
+    .closing > :global(svg) { right: -2rem; bottom: -4rem; width: 26rem; }
+    .closing > :global(svg:nth-of-type(2)) { right: 21rem; bottom: -9rem; }
+    .closing > :global(svg:nth-of-type(3)) { display: block; right: 17rem; bottom: 15rem; width: 15rem; color: #fff; rotate: 40deg; }
+  }
+</style>

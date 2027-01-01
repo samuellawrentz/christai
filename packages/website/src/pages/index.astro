@@ -1,44 +1,42 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/sections/Hero.astro';
-import FigureGallery from '../components/sections/FigureGallery.astro';
-import HowItWorks from '../components/sections/HowItWorks.astro';
-import FAQ from '../components/sections/FAQ.astro';
-import FinalCTA from '../components/sections/FinalCTA.astro';
+import People from '../components/sections/People.astro';
+import Questions from '../components/sections/Questions.astro';
+import Closing from '../components/sections/Closing.astro';
 import Footer from '../components/sections/Footer.astro';
 
 const faqData = [
   {
-    question: "Is this theologically accurate?",
-    answer: "Our AI is trained on biblical texts and Christian teachings. While it provides meaningful insights, we encourage users to verify guidance with Scripture and consult spiritual leaders for important decisions."
+    question: "Is this really Jesus?",
+    answer: "No. It is a general AI model, told to answer the way Jesus speaks in the Gospels. It can look up verses in the Bible, and it can still get things wrong, so check what it says against Scripture."
   },
   {
     question: "Can this replace my church or pastor?",
-    answer: "No. ChristianAI is a supplementary tool for spiritual reflection and learning. It's designed to enhance your faith journey, not replace fellowship, worship, or pastoral care."
+    answer: "No. Use it to think, to pray and to find a passage. For a hard decision or a crisis, talk to a person you trust."
   },
   {
-    question: "Which biblical figures are available?",
-    answer: "14 figures are available including Jesus, Moses, David, Paul, Mary, Abraham, Peter, Solomon, Joshua, Elijah, Deborah, Ruth, Esther, and John the Baptist."
+    question: "Who else can I talk to?",
+    answer: "Moses, David, Paul, Mary, Abraham, Peter, Solomon, Joshua, Elijah, Deborah, Ruth, Esther and John the Baptist."
   },
   {
     question: "How much does it cost?",
-    answer: "ChristianAI is currently free. We're committed to keeping the platform accessible to believers worldwide."
+    answer: "It is free right now. You need an email address or a Google account to sign in."
   }
 ];
 ---
 
 <BaseLayout
-  title="ChristianAI - Chat with 14 Biblical Figures | AI Spiritual Guidance"
-  description="Chat with 14 biblical figures including Jesus, Moses, David, and Paul. AI-powered conversations for spiritual guidance and biblical wisdom. Free to use."
+  title="Talk to Jesus | AI Bible Chat with Jesus and 13 Others"
+  description="Tell Jesus what is on your mind and get an answer in his voice, with Bible verses to read. An AI chat with Jesus, Moses, David, Mary and more. Free to use."
   image="/og_image.png"
   faqSchema={faqData}
 >
-  <Hero />
   <main>
-    <FigureGallery />
-    <HowItWorks />
-    <FAQ items={faqData} />
-    <FinalCTA />
+    <Hero />
+    <People />
+    <Questions items={faqData} />
+    <Closing />
   </main>
   <Footer />
 </BaseLayout>
