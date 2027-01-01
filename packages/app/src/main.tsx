@@ -105,6 +105,7 @@ function App() {
                 element={userAuthenticated ? <Navigate replace to={getStart()} /> : <LoginPage />}
               />
               <Route path="/share/:token" element={<SharePage />} />
+              <Route path="*" element={<Navigate replace to="/" />} />
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
                   <Route path="/home" element={<NewConversationPage key="home" />} />

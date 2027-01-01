@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import type { User } from "@supabase/supabase-js";
 
 const user = { id: "new", email: "new@example.com", preferences: null };
 const jesus = { id: 1, slug: "jesus", display_name: "Jesus Christ", is_active: true };
@@ -216,4 +217,22 @@ test("sign-out clears the chats from memory", async () => {
   expect(queryClient.getQueriesData({ queryKey: ["conversations", chat.id] })).not.toBeEmpty();
   await useAuthStore.getState().signOut();
   expect(queryClient.getQueriesData({ queryKey: ["conversations", chat.id] })).toBeEmpty();
+});
+
+test("an unknown address leads to the sign-in page, and to the chat when signed in", async () => {
+  const user = { id: "new" } as User;
+  const visit = (path: string) => {
+    history.pushState(null, "", path);
+    fireEvent(window, new PopStateEvent("popstate"));
+  };
+
+  visit("/login");
+  await screen.findByRole("button", { name: "Continue with Google" });
+  expect(location.pathname).toBe("/");
+
+  useAuthStore.setState({ user });
+  await waitFor(() => expect(location.pathname).toBe("/home"));
+  visit("/some/old/address");
+  await waitFor(() => expect(location.pathname).toBe("/home"));
+  await screen.findByRole("heading", { name: "What’s on your heart?" });
 });
