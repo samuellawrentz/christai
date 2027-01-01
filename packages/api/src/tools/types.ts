@@ -31,5 +31,3 @@ export interface BollsSearchResponse {
   exact_matches: number;
   total: number;
 }
-
-export type SupportedTranslation = "kjv" | "web" | "asv";
