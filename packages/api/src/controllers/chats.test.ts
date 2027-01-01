@@ -28,7 +28,8 @@ let reply = "Peace.";
 let opening = "";
 let modelStopped = false;
 let historyFails = false;
-let unanswered = false;
+let unanswered = "";
+let breaksAfterOpening = false;
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const realFetch = globalThis.fetch;
@@ -39,6 +40,9 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     modelRequest = request;
     sentToModel = request.messages;
     await Bun.sleep(MODEL_MS);
+    if (breaksAfterOpening && request.messages.at(-1).role === "tool") {
+      return json({ error: { message: "bad request", code: 400 } }, 400);
+    }
     if (insertFails) {
       return new Promise<Response>((_, reject) =>
         init?.signal?.addEventListener("abort", () => {
@@ -80,7 +84,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     return json({});
   }
   if (historyFails) return json({ message: "down" }, 500);
-  const all = unanswered ? [...stored, { role: "user", content: "new question" }] : stored;
+  const all = unanswered ? [...stored, { role: "user", content: unanswered }] : stored;
   const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
@@ -102,7 +106,8 @@ beforeEach(() => {
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
-  unanswered = false;
+  unanswered = "";
+  breaksAfterOpening = false;
   modelStopped = false;
   reply = "Peace.";
   opening = "";
@@ -167,8 +172,23 @@ test("without the chat history there is an error, not an answer that forgot it",
 });
 
 test("asking again after no answer does not save or send the question twice", async () => {
-  unanswered = true;
+  unanswered = "new question";
   await (await converse()).text();
   expect(inserted.map((m) => m.role)).toEqual(["assistant"]);
   expect(sentToModel.filter((m) => m.content === "new question")).toHaveLength(1);
+});
+
+test("a new question after an unanswered one is saved and sent with it", async () => {
+  unanswered = "earlier question";
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user", "assistant"]);
+  expect(sentToModel.slice(-2).map((m) => m.content)).toEqual(["earlier question", "new question"]);
+});
+
+test("an answer that breaks off is not saved, so the question can be asked again", async () => {
+  alwaysCallsTools = true;
+  opening = "I hear you.";
+  breaksAfterOpening = true;
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
 });

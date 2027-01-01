@@ -114,6 +114,7 @@ export const chats = (app: AppType) => {
 
       // Stream AI response
       const abort = new AbortController();
+      let brokeOff = false;
       const result = streamText({
         abortSignal: abort.signal,
         model: openrouter.chat(MODEL, {
@@ -144,7 +145,13 @@ export const chats = (app: AppType) => {
             });
           }
         },
+        onError({ error }) {
+          brokeOff = true;
+          log.chat.error("Answer broke off", { conversationId, error: String(error) });
+        },
         async onFinish({ usage, steps, finishReason }) {
+          // The user sees an error and can ask again. Half an answer would stand in the way.
+          if (brokeOff) return;
           // The model often writes before it looks up a verse, so every step can hold words.
           const text = steps.flatMap((step) => step.text.trim() || []).join("\n\n");
           if (!text) {
