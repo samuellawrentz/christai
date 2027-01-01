@@ -128,6 +128,9 @@ import Footer from '../components/sections/Footer.astro';
             An OpenAI model, also reached through OpenRouter, writes the title of a new conversation. For this it gets your message and the first reply.
           </p>
           <p>
+            You can write two messages before you sign in. They go to the AI model in the same way, but we do not save them. They stay in your browser tab until you close it. If you sign in there, we save them as your first chat. To keep this free of abuse, we count messages for each internet connection. For this we keep a scrambled form of your IP address and delete it after the end of the day.
+          </p>
+          <p>
             <strong>Important:</strong> Every request tells OpenRouter to use only hosts that do not store your messages and do not train AI models on them.
           </p>
           <p>
@@ -166,6 +169,9 @@ import Footer from '../components/sections/Footer.astro';
           <h3>4.7 Cloudflare (Hosting)</h3>
           <p>
             Cloudflare hosts our website, app and API, so your requests, including chat messages, pass through it.
+          </p>
+          <p>
+            When you open a chat without signing in, Cloudflare Turnstile checks that you are a person and not a program. For this, Cloudflare gets your IP address and technical details about your browser.
           </p>
           <p>
             <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare Privacy Policy</a>
@@ -321,6 +327,11 @@ import Footer from '../components/sections/Footer.astro';
             <li>Social media tracking pixels</li>
             <li>Marketing cookies</li>
           </ul>
+
+          <h3>10.3 Web App</h3>
+          <p>
+            If you write before you sign in, our app sets one cookie, <code>first_messages</code>. It counts your free messages and lasts 30 days.
+          </p>
         </section>
 
         <section id="international">
