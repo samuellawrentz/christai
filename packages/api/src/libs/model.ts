@@ -24,7 +24,7 @@ export type ModelRequest = {
 
 export type ChatTool = {
   description: string;
-  parameters: { type: "object"; properties: object; required?: string[] };
+  parameters: { required?: string[]; [key: string]: unknown };
   // biome-ignore lint/suspicious/noExplicitAny: the model writes the input
   execute: (input: any, options?: unknown) => Promise<unknown>;
 };
