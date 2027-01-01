@@ -33,9 +33,6 @@ function lazyAt(path: RegExp, load: () => Promise<{ default: ComponentType }>) {
   return lazy(load);
 }
 
-const SignupPage = lazyAt(/^\/signup/, () =>
-  import("./pages/auth/signup").then((m) => ({ default: m.SignupPage })),
-);
 const ConversationPage = lazyAt(/^\/chats\/(?!new\/)./, () =>
   import("./pages/chats/[id]").then((m) => ({ default: m.ConversationPage })),
 );
@@ -108,7 +105,7 @@ function App() {
               />
               <Route
                 path="/signup"
-                element={userAuthenticated ? <Navigate replace to="/home" /> : <SignupPage />}
+                element={userAuthenticated ? <Navigate replace to="/home" /> : <LoginPage />}
               />
               <Route path="/share/:token" element={<SharePage />} />
               <Route element={<ProtectedRoute />}>
