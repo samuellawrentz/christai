@@ -12,7 +12,7 @@ const PRIVATE_HOSTS = { data_collection: "deny", zdr: true };
 const GO_ON: Message = {
   role: "system",
   content:
-    "The person already reads what you wrote in this reply before the lookup, but they do not see what it found. Write only what comes next: quote what helps from it with book, chapter and verse, then finish. If it found nothing, do not quote from memory. No second greeting. Never write again a sentence, a picture or a verse that is already in this reply. You may quote a verse from an earlier reply again.",
+    "The person already reads what you wrote in this reply before the lookup, but they do not see what it found. Write only what comes next: use what helps from it, a Bible text with book, chapter and verse, then finish. If it found nothing, do not quote or tell it from memory. No second greeting. Never write again a sentence, a picture or a verse that is already in this reply. You may quote a verse from an earlier reply again.",
 };
 
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
