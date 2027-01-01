@@ -7,6 +7,8 @@ const user = {
   about_note: null as string | null,
 };
 let newNote: string | undefined;
+let noteAsked = 0;
+let noteFails = false;
 const jesus = { id: 1, slug: "jesus", display_name: "Jesus Christ", is_active: true };
 const chat = {
   id: "3f0c1b52-7c0e-4f6e-9a55-0d6b6a1c9e11",
@@ -52,6 +54,8 @@ async function answer(path: string, init?: RequestInit) {
   }
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/users/me/note") {
+    noteAsked++;
+    if (noteFails) return Response.json({ message: "down" }, { status: 500 });
     if (newNote) user.about_note = newNote;
     return Response.json({ data: { changed: !!newNote } });
   }
@@ -73,6 +77,10 @@ async function answer(path: string, init?: RequestInit) {
     return messagesFail
       ? Response.json({ message: "gone" }, { status: 404 })
       : Response.json({ data: path.includes(chat.id) ? saved : savedOld });
+  }
+  if (path === "/conversations/old" && init?.method === "DELETE") {
+    user.about_note = null;
+    return Response.json({ data: old });
   }
   if (path === "/conversations/old") return Response.json({ data: old });
   if (path === `/conversations/${chat.id}`) return Response.json({ data: chat });
@@ -446,7 +454,27 @@ test("the note comes in the background, and can be deleted and switched off", as
   await screen.findByText(/Memory is off/);
   tap("Turn memory on");
   await waitFor(() => expect(user.preferences).toMatchObject({ memory: "on" }));
+});
+
+test("when a chat is deleted, its note goes and a new one is asked for", async () => {
+  await queryClient.invalidateQueries({ queryKey: ["refresh-note"] });
+  await screen.findByText(newNote!);
+  noteFails = true;
+  noteAsked = 0;
+  visit("/chats");
+  const menus = await screen.findAllByRole("button", { name: "More options" });
+  fireEvent.keyDown(menus.at(-1)!, { key: "Enter" }); // The oldest chat is the last one.
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(noteAsked).toBe(1));
+
+  visit("/profile");
+  await screen.findByText(/Nothing yet/);
+  window.dispatchEvent(new Event("visibilitychange"));
+  await new Promise((done) => setTimeout(done, 50));
+  expect(noteAsked).toBe(1); // It failed, but that counts too.
   newNote = undefined;
+  noteFails = false;
 });
 
 test("the switch in the menu and the preferences page agree on light and dark", async () => {
