@@ -56,8 +56,12 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   if (table === "conversations")
     return json({ id: conversationId, figure_id: 1, title: "t", figures: figure });
   if (init?.method === "POST") {
-    if (insertFails) return json({ message: "blocked by RLS", code: "42501" }, 403);
-    inserted.push(JSON.parse(init.body as string));
+    const row = JSON.parse(init.body as string);
+    if (insertFails && row.role === "user") {
+      await Bun.sleep(30); // fails after the model is done
+      return json({ message: "blocked by RLS", code: "42501" }, 403);
+    }
+    inserted.push(row);
     return json({});
   }
   const rows = url.searchParams.get("order") === "timestamp.desc" ? stored.toReversed() : stored;
@@ -104,6 +108,7 @@ test("a message that cannot be saved gets an error, not a reply", async () => {
   const res = await converse();
   expect(res.status).toBe(500);
   expect(await res.text()).not.toContain("Peace.");
+  await Bun.sleep(30);
   expect(inserted).toEqual([]);
 });
 

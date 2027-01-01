@@ -28,7 +28,7 @@ export const chats = (app: AppType) => {
       });
 
       // RLS automatically filters by auth.uid()
-      const [conversationResult, { data: userData }, { data: newestFirst }] = await Promise.all([
+      const [conversationResult, { data: userData }, historyResult] = await Promise.all([
         supabase
           .from("conversations")
           .select("id, title, figures (slug, display_name, description, is_active)")
@@ -60,7 +60,10 @@ export const chats = (app: AppType) => {
         throw new Error("Figure not found or inactive");
       }
 
-      const history = (newestFirst ?? []).reverse();
+      if (historyResult.error) {
+        throw new Error(`Failed to load messages: ${historyResult.error.message}`);
+      }
+      const history = historyResult.data.reverse();
       const userPreferences = userData?.preferences || {};
 
       // Create Bible tools with user's preferred translation
@@ -136,8 +139,12 @@ export const chats = (app: AppType) => {
             });
           }
         },
-        async onFinish({ text, usage, steps }) {
+        async onFinish({ text, usage, steps, finishReason }) {
           if ((await savingUserMessage).error) return;
+          if (!text.trim()) {
+            log.chat.error("Model returned no text", { conversationId, finishReason });
+            return;
+          }
 
           const durationMs = Date.now() - startTime;
           const toolCallCount = steps.filter((s) => s.toolCalls && s.toolCalls.length > 0).length;
