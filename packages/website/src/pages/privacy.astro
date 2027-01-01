@@ -10,18 +10,17 @@ import Footer from '../components/sections/Footer.astro';
   <div class="editorial-doc">
     <div class="editorial-shell">
       <header>
-        <p class="editorial-eyebrow">Your Trust, Kept Sacred</p>
+        <p>Your Trust, Kept Sacred</p>
         <h1 class="editorial-title">Privacy Policy</h1>
         <p class="editorial-dateline">
-          <strong>Last Updated:</strong> December 31, 2024 &nbsp;·&nbsp;
+          <strong>Last Updated:</strong> January 1, 2027 &nbsp;·&nbsp;
           <strong>Effective Date:</strong> December 31, 2024
         </p>
-        <div class="editorial-rule"></div>
       </header>
 
       <!-- Table of Contents -->
       <nav class="editorial-card editorial-toc mb-12">
-        <h2 class="editorial-eyebrow mb-4 block">Table of Contents</h2>
+        <h2>Table of Contents</h2>
         <ol>
           <li><a href="#introduction">Introduction</a></li>
           <li><a href="#information-collected">Information We Collect</a></li>
@@ -60,7 +59,7 @@ import Footer from '../components/sections/Footer.astro';
           <h3>2.1 Information You Provide</h3>
           <p>We collect information that you directly provide when using our Service:</p>
           <ul>
-            <li><strong>Account Information:</strong> Email address and password (required for account creation)</li>
+            <li><strong>Account Information:</strong> Email address and basic profile details from your Google account (you sign in with Google)</li>
             <li><strong>Optional Profile Information:</strong> Username and first name</li>
             <li><strong>User Preferences:</strong>
               <ul>
@@ -86,7 +85,7 @@ import Footer from '../components/sections/Footer.astro';
           <p>We want to be clear about what we don't collect:</p>
           <ul>
             <li>No device permissions (camera, microphone, location, contacts, photo library)</li>
-            <li>No analytics or behavioral tracking</li>
+            <li>No chat messages in analytics tools (sections 4.4 and 4.5 describe the analytics we use)</li>
             <li>No advertising IDs or marketing pixels</li>
             <li>No phone numbers or physical addresses</li>
             <li>No browsing history outside our Service</li>
@@ -115,21 +114,24 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>4.1 Supabase (Authentication & Database)</h3>
           <p>
-            We use Supabase for user authentication, session management, and database services. Your email, password (hashed), and profile information are processed through Supabase.
+            We use Supabase for user authentication, session management, and database services. You sign in with your Google account. Your email and profile information are processed through Supabase.
           </p>
           <p>
             <a href="https://supabase.com/privacy" target="_blank" rel="noopener noreferrer">Supabase Privacy Policy</a>
           </p>
 
-          <h3>4.2 OpenAI (AI Processing)</h3>
+          <h3>4.2 OpenRouter and AI Model Hosts (AI Processing)</h3>
           <p>
-            We use OpenAI's services to power the AI conversations with biblical figures. When you send a message, it is processed by OpenAI's language models along with relevant conversation context and your preferences (pronouns, age group, tone, Bible translation) to generate personalized responses.
+            When you send a message, we send it through OpenRouter to a company that hosts the AI model. To write the reply, the model gets your message, the recent messages of that conversation and your preferences (pronouns, age group, tone, Bible translation).
           </p>
           <p>
-            <strong>Important:</strong> Your conversation content is sent to OpenAI for processing. We do not control how OpenAI processes this data beyond our contractual agreements.
+            An OpenAI model, also reached through OpenRouter, writes the title of a new conversation. For this it gets your message and the first reply.
           </p>
           <p>
-            <a href="https://openai.com/policies/privacy-policy" target="_blank" rel="noopener noreferrer">OpenAI Privacy Policy</a>
+            <strong>Important:</strong> Every request tells OpenRouter to use only hosts that do not store your messages and do not train AI models on them.
+          </p>
+          <p>
+            <a href="https://openrouter.ai/privacy" target="_blank" rel="noopener noreferrer">OpenRouter Privacy Policy</a>
           </p>
 
           <h3>4.3 Stripe (Payment Processing)</h3>
@@ -139,6 +141,35 @@ import Footer from '../components/sections/Footer.astro';
           <p>
             <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer">Stripe Privacy Policy</a>
           </p>
+
+          <h3>4.4 Google Analytics (Website Only)</h3>
+          <p>
+            Our website uses Google Analytics to count visits and clicks on the buttons that open the app, including which person you choose to talk to. The app does not use Google Analytics, and we do not send your chat messages to it.
+          </p>
+          <p>
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
+          </p>
+
+          <h3>4.5 Cloudflare Web Analytics (Website and App)</h3>
+          <p>
+            Our website and app use Cloudflare Web Analytics to count page visits and measure speed. It gets the address of the page you open, how fast the page loads, the site you came from, and your country, browser, operating system and type of device. In the app, the page address can show which person you talk to and the ID of the conversation. If you open a shared chat, the page address is the share link, and anyone who has that link can read the chat. We do not send your chat messages to it, and it does not use cookies.
+          </p>
+          <p>
+            <a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener noreferrer">About Cloudflare Web Analytics</a>
+          </p>
+
+          <h3>4.6 Bible Lookup Services</h3>
+          <p>
+            To quote the Bible, the AI can look up verses at <a href="https://bible-api.com" target="_blank" rel="noopener noreferrer">bible-api.com</a> and <a href="https://bolls.life" target="_blank" rel="noopener noreferrer">bolls.life</a>. They get the verse reference or the search words that the AI picks.
+          </p>
+
+          <h3>4.7 Cloudflare (Hosting)</h3>
+          <p>
+            Cloudflare hosts our website, app and API, so your requests, including chat messages, pass through it.
+          </p>
+          <p>
+            <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">Cloudflare Privacy Policy</a>
+          </p>
         </section>
 
         <section id="data-sharing">
@@ -147,7 +178,7 @@ import Footer from '../components/sections/Footer.astro';
             We do not sell, trade, or rent your personal information to third parties. We may share your information only in the following circumstances:
           </p>
           <ul>
-            <li><strong>Service Providers:</strong> With third-party service providers (Supabase, OpenAI, Stripe) as necessary to provide the Service</li>
+            <li><strong>Service Providers:</strong> With third-party service providers (Supabase, OpenRouter, AI model hosts, OpenAI, Stripe, Google, Bible lookup services, Cloudflare) as necessary to provide the Service</li>
             <li><strong>Legal Requirements:</strong> When required by law, court order, or legal process</li>
             <li><strong>Safety & Rights:</strong> To protect the rights, property, or safety of ChristianAI, our users, or others</li>
             <li><strong>Business Transfers:</strong> In connection with a merger, sale, or acquisition (users will be notified)</li>
@@ -164,7 +195,7 @@ import Footer from '../components/sections/Footer.astro';
           <ul>
             <li><strong>Encryption in Transit:</strong> All data transmitted between your device and our servers uses HTTPS encryption</li>
             <li><strong>Secure Authentication:</strong> JWT (JSON Web Token) based authentication with automatic token refresh</li>
-            <li><strong>Password Security:</strong> Passwords are hashed using industry-standard algorithms (managed by Supabase)</li>
+            <li><strong>Sign-in Security:</strong> You sign in through Google, and we never receive your Google password</li>
             <li><strong>Secure Storage:</strong> Session tokens stored on your device are encrypted by the operating system</li>
             <li><strong>Access Controls:</strong> Strict access controls to limit who can access user data</li>
           </ul>
@@ -275,13 +306,12 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>10.2 Website</h3>
           <p>
-            Our website (talktojesustoday.com) may use essential cookies for basic functionality. We do not use:
+            Our website (talktojesustoday.com) uses Google Analytics cookies to count visits and clicks. Cloudflare Web Analytics does not use cookies. We do not use:
           </p>
           <ul>
             <li>Third-party advertising cookies</li>
-            <li>Analytics cookies (no Google Analytics, etc.)</li>
             <li>Social media tracking pixels</li>
-            <li>Marketing or behavioral tracking cookies</li>
+            <li>Marketing cookies</li>
           </ul>
         </section>
 
@@ -342,7 +372,7 @@ import Footer from '../components/sections/Footer.astro';
         </section>
 
         <section class="editorial-card editorial-card--accent">
-          <h3 style="margin-top:0;color:var(--color-gold)">Acknowledgment</h3>
+          <h3 style="margin-top:0;color:var(--color-lemon)">Acknowledgment</h3>
           <p style="margin-bottom:0">
             By using ChristianAI, you acknowledge that you have read and understood this Privacy Policy and agree to its terms.
           </p>
