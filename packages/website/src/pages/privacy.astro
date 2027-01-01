@@ -86,7 +86,7 @@ import Footer from '../components/sections/Footer.astro';
           <p>We want to be clear about what we don't collect:</p>
           <ul>
             <li>No device permissions (camera, microphone, location, contacts, photo library)</li>
-            <li>No analytics in the app (our website uses Google Analytics, see section 10.2)</li>
+            <li>No chat messages in analytics tools (sections 4.4 and 4.5 describe the analytics we use)</li>
             <li>No advertising IDs or marketing pixels</li>
             <li>No phone numbers or physical addresses</li>
             <li>No browsing history outside our Service</li>
@@ -145,18 +145,26 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>4.4 Google Analytics (Website Only)</h3>
           <p>
-            Our website uses Google Analytics to count visits and clicks on the buttons that open the app, including which person you choose to talk to. The app does not use it, and your conversations are never sent to it.
+            Our website uses Google Analytics to count visits and clicks on the buttons that open the app, including which person you choose to talk to. The app does not use Google Analytics, and we do not send your chat messages to it.
           </p>
           <p>
             <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>
           </p>
 
-          <h3>4.5 Bible Lookup Services</h3>
+          <h3>4.5 Cloudflare Web Analytics (Website and App)</h3>
+          <p>
+            Our website and app use Cloudflare Web Analytics to count page visits and measure speed. It gets the address of the page you open, how fast the page loads, the site you came from, and your country, browser, operating system and type of device. In the app, the page address can show which person you talk to and the ID of the conversation. We do not send your chat messages to it, and it does not use cookies.
+          </p>
+          <p>
+            <a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener noreferrer">About Cloudflare Web Analytics</a>
+          </p>
+
+          <h3>4.6 Bible Lookup Services</h3>
           <p>
             To quote the Bible, the AI can look up verses at <a href="https://bible-api.com" target="_blank" rel="noopener noreferrer">bible-api.com</a> and <a href="https://bolls.life" target="_blank" rel="noopener noreferrer">bolls.life</a>. They get the verse reference or the search words that the AI picks.
           </p>
 
-          <h3>4.6 Cloudflare (Hosting)</h3>
+          <h3>4.7 Cloudflare (Hosting)</h3>
           <p>
             Cloudflare hosts our website, app and API, so your requests, including chat messages, pass through it.
           </p>
@@ -299,7 +307,7 @@ import Footer from '../components/sections/Footer.astro';
 
           <h3>10.2 Website</h3>
           <p>
-            Our website (talktojesustoday.com) uses Google Analytics cookies to count visits and clicks. We do not use:
+            Our website (talktojesustoday.com) uses Google Analytics cookies to count visits and clicks. Cloudflare Web Analytics does not use cookies. We do not use:
           </p>
           <ul>
             <li>Third-party advertising cookies</li>
