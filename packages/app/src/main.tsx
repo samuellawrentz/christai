@@ -1,8 +1,8 @@
 import { Button, Loader } from "@christianai/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import React, { type ComponentType, lazy, type ReactNode, Suspense, useEffect } from "react";
+import React, { type ComponentType, lazy, type ReactNode, Suspense } from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "sonner";
 import { useTheme } from "./hooks/use-theme";
 import { useUser } from "./hooks/use-user";
