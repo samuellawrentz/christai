@@ -1,0 +1,30 @@
+---
+import Mark from '../Mark.astro';
+import { APP_URL } from '../../brand';
+
+interface Props {
+  slug?: string;
+  name?: string;
+  source?: string;
+}
+const { slug = 'jesus', name = 'Jesus', source = 'final_cta' } = Astro.props;
+---
+
+<section class="closing">
+  <Mark />
+  <div>
+    <h2>Say the first thing on your mind</h2>
+    <a class="btn" href={`${APP_URL}/chats/new/${slug}`} data-source={source} onclick="if(window.gtag){gtag('event', 'sign_up', {source: this.dataset.source});}">Talk to {name}</a>
+  </div>
+</section>
+
+<style>
+  .closing { position: relative; overflow: hidden; background: var(--color-lemon); padding: 5rem 1.25rem 14rem; }
+  div { position: relative; max-width: 78rem; margin: 0 auto; }
+  h2 { max-width: 12ch; margin-bottom: 2rem; font-size: var(--step-5); font-weight: 800; }
+  .closing > :global(svg) { position: absolute; right: 1.25rem; bottom: 2rem; width: 10rem; }
+  @media (min-width: 900px) {
+    .closing { padding: 8rem 2rem; }
+    .closing > :global(svg) { right: max(4rem, calc(50vw - 35rem)); bottom: calc(50% - 11rem); width: 22rem; }
+  }
+</style>

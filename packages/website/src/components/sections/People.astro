@@ -1,0 +1,28 @@
+---
+import { APP_URL } from '../../brand';
+import { people } from '../../people';
+---
+
+<section id="figures" class="people">
+  <h2>You can also talk to people who followed God before you</h2>
+  <ul>
+    {people.map((p) => (
+      <li>
+        <a class="name" href={`${APP_URL}/chats/new/${p.slug}`} data-figure={p.slug} onclick="if(window.gtag){gtag('event', 'select_figure', {figure: this.dataset.figure});}">{p.name}</a>
+        <p>{p.why} {p.post && <a href={`/blog/${p.post}/`}>Read about {p.name}</a>}</p>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .people { max-width: 82rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  h2 { max-width: 22ch; margin-bottom: 3rem; text-wrap: balance; font-size: var(--step-4); font-weight: 800; }
+  ul { columns: 3 19rem; column-gap: 3.5rem; }
+  li { break-inside: avoid; padding-bottom: 1.8rem; }
+  .name { font-family: 'Texturina', serif; font-size: var(--step-2); font-weight: 700; line-height: 1.15; color: var(--color-blue); }
+  .name:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+  p { margin-top: 0.25rem; }
+  p a { text-decoration: underline; text-underline-offset: 0.2em; white-space: nowrap; }
+  @media (min-width: 900px) { .people { padding-inline: 2rem; } }
+</style>

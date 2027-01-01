@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { parseJsonEventStream, readUIMessageStream, uiMessageChunkSchema } from "ai";
-import { streamAnswer } from "./model";
+import { askModel, streamAnswer } from "./model";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -69,4 +69,15 @@ test("a reader of a stopped answer does not wait forever", async () => {
   const res = answerFrom([], undefined, abort);
   abort.abort(new Error("stopped"));
   await expect(res.text()).rejects.toThrow("stopped");
+});
+
+test("a busy model is asked again, a refused request is not", async () => {
+  const request = { model: "m", messages: [], max_tokens: 1, temperature: 0 };
+  const statuses = [503, 200, 400, 200];
+  globalThis.fetch = (async () =>
+    new Response(null, { status: statuses.shift() })) as unknown as typeof fetch;
+
+  expect((await askModel(request)).status).toBe(200);
+  await expect(askModel(request)).rejects.toThrow("400");
+  expect(statuses).toEqual([200]);
 });
