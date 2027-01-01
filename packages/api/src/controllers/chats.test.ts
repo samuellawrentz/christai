@@ -28,6 +28,8 @@ let reply = "Peace.";
 let opening = "";
 let modelStopped = false;
 let historyFails = false;
+let unanswered = "";
+let answeredMeanwhile = false;
 let breaksAfterOpening = false;
 let cutOff = false;
 let hostFails = false;
@@ -113,7 +115,11 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   }
   if (historyFails) return json({ message: "down" }, 500);
   if (!title) return json([]);
-  const rows = url.searchParams.get("order") === "timestamp.desc" ? stored.toReversed() : stored;
+  if (answeredMeanwhile && url.searchParams.get("limit") === "1") {
+    return json([{ role: "assistant" }]);
+  }
+  const all = unanswered ? [...stored, { role: "user", content: unanswered }] : stored;
+  const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
 afterAll(() => {
@@ -131,6 +137,8 @@ const converse = () =>
   );
 
 beforeEach(() => {
+  unanswered = "";
+  answeredMeanwhile = false;
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
@@ -255,4 +263,25 @@ test("a tool call without usable input does not end the answer", async () => {
     { tool_calls: [{ function: { arguments: "{}" } }] },
     { role: "tool", content: expect.stringContaining("error") },
   ]);
+});
+
+test("asking again after no answer does not save or send the question twice", async () => {
+  unanswered = "new question";
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["assistant"]);
+  expect(sentToModel.filter((m) => m.content === "new question")).toHaveLength(1);
+});
+
+test("a new question after an unanswered one is saved and sent with it", async () => {
+  unanswered = "earlier question";
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user", "assistant"]);
+  expect(sentToModel.slice(-2).map((m) => m.content)).toEqual(["earlier question", "new question"]);
+});
+
+test("asking again while the first answer is still coming saves one answer", async () => {
+  unanswered = "new question";
+  answeredMeanwhile = true;
+  await (await converse()).text();
+  expect(inserted).toEqual([]);
 });

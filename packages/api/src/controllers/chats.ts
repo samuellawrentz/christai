@@ -66,6 +66,10 @@ export const chats = (app: AppType) => {
         throw new Error(`Failed to load messages: ${historyResult.error.message}`);
       }
       const history = historyResult.data.reverse();
+      // "Ask again" sends a question that is already saved and has no answer: use the saved one.
+      const last = history.at(-1);
+      const isRetry = last?.role === "user" && last.content === message;
+      if (isRetry) history.pop();
       const userPreferences = userData?.preferences || {};
 
       const bibleTools = createBibleTools();
@@ -81,19 +85,21 @@ export const chats = (app: AppType) => {
       // Save user message to database (trigger auto-updates conversation metadata).
       // Promise.resolve sends it now, so it runs while the model starts.
       // .select().single() ensures RLS-blocked inserts surface as errors
-      const savingUserMessage = Promise.resolve(
-        supabase
-          .from("messages")
-          .insert({
-            conversation_id: conversationId,
-            user_id: userId,
-            role: "user",
-            content: message,
-            timestamp: new Date().toISOString(),
-          })
-          .select()
-          .single(),
-      );
+      const savingUserMessage = isRetry
+        ? { error: null }
+        : Promise.resolve(
+            supabase
+              .from("messages")
+              .insert({
+                conversation_id: conversationId,
+                user_id: userId,
+                role: "user",
+                content: message,
+                timestamp: new Date().toISOString(),
+              })
+              .select()
+              .single(),
+          );
 
       // Build messages array for AI
       const messages = [
@@ -129,6 +135,18 @@ export const chats = (app: AppType) => {
 
           // An answer without its question must not stay in the chat.
           if ((await savingUserMessage).error) return;
+
+          // The first try can still be running when the user asks again: keep one answer.
+          if (isRetry) {
+            const { data: newest } = await supabase
+              .from("messages")
+              .select("role")
+              .eq("conversation_id", conversationId)
+              .order("timestamp", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (newest?.role === "assistant") return;
+          }
 
           const durationMs = Date.now() - startTime;
 
