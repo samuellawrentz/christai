@@ -2,7 +2,7 @@
   "name": "christianai-api",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
-  "preview_urls": true,
+  "preview_urls": false,
   "routes": [{ "pattern": "api.talktojesustoday.com", "custom_domain": true }],
   // global_fetch_strictly_public: the daily check calls this Worker at its public address.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
