@@ -1,3 +1,5 @@
+import type { UserPreferences } from "@christianai/shared/types/api/models";
+
 /** All people here are invented. Never put words of a real user in this file. */
 export type Question = {
   to: string;
@@ -11,7 +13,7 @@ export type Question = {
 };
 export type Person = {
   name: string;
-  preferences?: { age_group?: string; tone?: string };
+  preferences?: UserPreferences;
   chats: { to: string; daysAgo: number; title: string; wrote: string[]; deleted?: true }[];
   questions: Question[];
   /** Words that the note about them must have, and must not have. */
