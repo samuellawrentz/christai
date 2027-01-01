@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import { BRAND } from "../brand";
 import Navigation from "../components/sections/Navigation.astro";
 
 export interface FAQSchema {
@@ -30,7 +31,7 @@ const figures = [
 const webAppSchema = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "ChristianAI",
+  "name": BRAND,
   "description": "Chat with 14 biblical figures using AI technology for spiritual guidance and biblical wisdom",
   "url": canonicalUrl,
   "applicationCategory": "LifestyleApplication",
@@ -50,7 +51,7 @@ const webAppSchema = {
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  "name": "ChristianAI",
+  "name": BRAND,
   "url": siteUrl,
   "logo": `${siteUrl}/images/logo.png`,
   "description": "AI-powered conversations with biblical figures for spiritual growth and guidance"
@@ -87,7 +88,7 @@ const faqPageSchema = faqSchema ? {
   <meta property="og:title" content={title}>
   <meta property="og:description" content={description || defaultDescription}>
   <meta property="og:image" content={image || defaultImage}>
-  <meta property="og:site_name" content="ChristianAI">
+  <meta property="og:site_name" content={BRAND}>
 
   <!-- Twitter -->
   <meta property="twitter:card" content="summary_large_image">
@@ -97,15 +98,11 @@ const faqPageSchema = faqSchema ? {
   <meta property="twitter:image" content={image || defaultImage}>
 
   <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Baskervville:ital,wght@0,400..700;1,400..700&family=Esteban&display=swap"
-    rel="stylesheet"
-  >
+  <link rel="preload" href="/fonts/texturina.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
 
   <!-- Theme color -->
-  <meta name="theme-color" content="#1a1612">
+  <meta name="theme-color" content="#fbfcff">
 
   <!-- Favicons -->
   <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">

@@ -7,26 +7,45 @@
    illuminated-manuscript motifs, generous typographic rhythm.
    ============================================================ */
 
+@font-face {
+  font-family: 'Texturina';
+  src: url('/fonts/texturina.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('/fonts/atkinson-hyperlegible-next.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
+  --color-blue: #1f3fd0;
+  --color-lemon: #ffd21f;
+  --color-green: #0b7a4b;
+  --color-sky: #dce6ff;
+
   /* Surfaces */
-  --color-parchment: #f4ede0;
-  --color-parchment-deep: #ece2d1;
-  --color-cream: #faf6ee;
-  --color-ink: #17120c;
-  --color-ink-soft: #2a221a;
+  --color-parchment: #fbfcff;
+  --color-parchment-deep: #eef2ff;
+  --color-cream: #ffffff;
+  --color-ink: #101b4b;
+  --color-ink-soft: #1b2860;
 
   /* Gold leaf spectrum */
-  --color-ochre: #c4a35a;
-  --color-ochre-dark: #9a7d3a;
-  --color-ochre-light: #d9bd7e;
-  --color-gold: #e7cd86;
-  --color-gold-bright: #f2dda0;
+  --color-ochre: #1f3fd0;
+  --color-ochre-dark: #1f3fd0;
+  --color-ochre-light: #ffd21f;
+  --color-gold: #ffd21f;
+  --color-gold-bright: #ffe26b;
 
   /* Accents */
-  --color-terracotta: #b65a36;
-  --color-forest: #2d4a3e;
-  --color-stone: #6b6356;
-  --color-warm-gray: #4a443b;
+  --color-terracotta: #0b7a4b;
+  --color-forest: #0b7a4b;
+  --color-stone: #4d5782;
+  --color-warm-gray: #37426f;
 
   /* Signature gradients */
   --gradient-sacred: linear-gradient(135deg, var(--color-gold) 0%, var(--color-ochre-dark) 55%, var(--color-terracotta) 120%);
@@ -55,37 +74,32 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Atmospheric base — parchment is never flat. Layered warm light wells
-   + a faint paper grain give the whole site tactile depth. */
 body {
-  font-family: 'Esteban', Georgia, serif;
+  font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   color: var(--color-ink);
-  background-color: var(--color-parchment);
-  background-image:
-    radial-gradient(120% 80% at 12% -10%, rgba(231, 205, 134, 0.30) 0%, transparent 55%),
-    radial-gradient(90% 70% at 100% 0%, rgba(182, 90, 54, 0.10) 0%, transparent 50%),
-    radial-gradient(120% 120% at 50% 120%, rgba(45, 74, 62, 0.07) 0%, transparent 60%);
-  background-attachment: fixed;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+  background: var(--color-parchment);
   font-size: var(--step-0);
-  line-height: 1.65;
+  line-height: 1.55;
 }
 
-/* Site-wide paper grain — sits above background, below content */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+.btn {
+  display: inline-block;
+  padding: 0.85rem 1.6rem;
+  border-radius: 999px;
+  background: var(--color-blue);
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
+
+.btn:hover { background: var(--color-ink); }
+.btn-light { background: var(--color-lemon); color: var(--color-ink); }
+.btn-light:hover { background: #fff; }
+.btn-small { padding: 0.55rem 1.1rem; font-size: 1rem; }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Baskervville', Georgia, serif;
+  font-family: 'Texturina', Georgia, serif;
   font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.08;
@@ -93,7 +107,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Selection + focus polish */
 ::selection {
-  background: var(--color-ochre);
+  background: var(--color-lemon);
   color: var(--color-ink);
 }
 
@@ -302,7 +316,7 @@ summary:focus-visible {
   justify-content: center;
   background: var(--gradient-leaf);
   color: var(--color-ink);
-  font-family: 'Baskervville', Georgia, serif;
+  font-family: 'Texturina', Georgia, serif;
   font-size: 1.075rem;
   letter-spacing: 0.01em;
   padding: 0.95rem 2.4rem;
@@ -340,7 +354,7 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  font-family: 'Baskervville', Georgia, serif;
+  font-family: 'Texturina', Georgia, serif;
   font-size: 1.075rem;
   padding: 0.95rem 2rem;
   border: 1px solid var(--color-ochre);
@@ -426,7 +440,7 @@ summary:focus-visible {
 }
 
 .editorial-title {
-  font-family: 'Baskervville', Georgia, serif;
+  font-family: 'Texturina', Georgia, serif;
   font-size: var(--step-4);
   color: var(--color-ink);
   margin: 1rem 0 1rem;
@@ -472,7 +486,7 @@ summary:focus-visible {
 }
 
 .editorial-prose h2 {
-  font-family: 'Baskervville', Georgia, serif;
+  font-family: 'Texturina', Georgia, serif;
   font-size: var(--step-2);
   color: var(--color-ink);
   margin-bottom: 1rem;
@@ -482,7 +496,7 @@ summary:focus-visible {
 }
 
 .editorial-prose h3 {
-  font-family: 'Baskervville', Georgia, serif;
+  font-family: 'Texturina', Georgia, serif;
   font-size: var(--step-1);
   color: var(--color-ink-soft);
   margin: 1.5rem 0 0.75rem;
