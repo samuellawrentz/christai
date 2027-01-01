@@ -49,10 +49,12 @@
   --color-forest: #2c6b56;
   --color-stone: #56617a;
   --color-warm-gray: #3c4860;
+  --color-soft: #3c4860;
+  --color-wall: #fafbfc;
 
   /* Signature gradients */
   --gradient-sacred: linear-gradient(135deg, var(--color-gold) 0%, var(--color-ochre-dark) 55%, var(--color-terracotta) 120%);
-  --gradient-gold: linear-gradient(115deg, var(--color-gold-bright), var(--color-ochre-light) 45%, var(--color-ochre-dark));
+  --gradient-gold: linear-gradient(115deg, var(--color-gold-bright), var(--color-ochre-light) 45%, var(--color-gold));
   --gradient-leaf: linear-gradient(135deg, #f2dda0 0%, #c4a35a 40%, #9a7d3a 100%);
 
   /* Elevation — warm-tinted */
