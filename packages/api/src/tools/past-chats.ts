@@ -14,7 +14,7 @@ const SEARCH_MS = 5000;
 /** `figures` is empty when the person is no longer offered. */
 type Chat = { title: string | null; figures: { display_name: string } | null };
 
-const day = (time: string) => time.slice(0, 10);
+const day = (time?: string | null) => time?.slice(0, 10) ?? "no date";
 const has = (text: string, word: string) => text.toLowerCase().includes(word.toLowerCase());
 
 /** The part of a message around the longest word that was found: short ones are in many others. */
