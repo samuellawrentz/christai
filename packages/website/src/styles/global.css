@@ -122,7 +122,7 @@ summary:focus-visible {
 }
 
 /* The blue outline does not show on the dark sections */
-:is(#navbar, footer, .texture-overlay, section:has(> .bg-\[var\(--color-ink\)\])) :is(a, button):focus-visible {
+:is(#navbar, footer, .blog-hero, .article-header, .related-section, section:has(> .hero-light, > .bg-\[var\(--color-ink\)\])) :is(a, button):focus-visible {
   outline-color: var(--color-ochre-light);
 }
 
