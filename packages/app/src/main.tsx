@@ -8,7 +8,7 @@ import { useTheme } from "./hooks/use-theme";
 import { useUser } from "./hooks/use-user";
 import { queryClient } from "./lib/query-client";
 import { LoginPage } from "./pages/auth/login";
-import { ProtectedRoute } from "./pages/auth/protected-route";
+import { getStart, ProtectedRoute } from "./pages/auth/protected-route";
 import { useAuth, useInitAuth } from "./shared/hooks/use-auth";
 import "./index.css";
 
@@ -101,11 +101,11 @@ function App() {
             <Routes>
               <Route
                 path="/"
-                element={userAuthenticated ? <Navigate replace to="/home" /> : <LoginPage />}
+                element={userAuthenticated ? <Navigate replace to={getStart()} /> : <LoginPage />}
               />
               <Route
                 path="/signup"
-                element={userAuthenticated ? <Navigate replace to="/home" /> : <LoginPage />}
+                element={userAuthenticated ? <Navigate replace to={getStart()} /> : <LoginPage />}
               />
               <Route path="/share/:token" element={<SharePage />} />
               <Route element={<ProtectedRoute />}>
