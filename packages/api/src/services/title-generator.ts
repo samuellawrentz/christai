@@ -1,6 +1,5 @@
-import { generateText } from "ai";
 import { log } from "../libs/logger";
-import { openrouter, PRIVATE_HOSTS } from "../libs/openrouter";
+import { askModel } from "../libs/model";
 
 // Use a fast, reliable model for title generation
 const TITLE_MODEL = "openai/gpt-4o-mini";
@@ -24,12 +23,14 @@ Assistant: ${assistantResponse}
 
 Return only the title, no quotes or extra text.`;
 
-    const { text: title } = await generateText({
-      model: openrouter.chat(TITLE_MODEL, { provider: PRIVATE_HOSTS }),
-      prompt,
-      maxOutputTokens: 50,
+    const res = await askModel({
+      model: TITLE_MODEL,
+      messages: [{ role: "user", content: prompt }],
+      max_tokens: 50,
       temperature: 0.5,
     });
+    const { choices } = (await res.json()) as { choices: { message: { content: string } }[] };
+    const title = choices[0]?.message.content ?? "";
 
     // Clean and truncate title
     const cleanTitle = title

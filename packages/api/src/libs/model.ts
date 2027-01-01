@@ -4,7 +4,7 @@ const SEND_EVERY_MS = 100;
 const READ_BYTES = 3000;
 
 /** Chats are personal: only hosts that neither keep prompts nor train on them. */
-export const PRIVATE_HOSTS = { data_collection: "deny", zdr: true } as const;
+const PRIVATE_HOSTS = { data_collection: "deny", zdr: true };
 
 type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 type Message =

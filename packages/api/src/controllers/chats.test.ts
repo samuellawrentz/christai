@@ -28,6 +28,8 @@ let reply = "Peace.";
 let opening = "";
 let modelStopped = false;
 let historyFails = false;
+let breaksAfterOpening = false;
+let cutOff = false;
 
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const realFetch = globalThis.fetch;
@@ -37,7 +39,17 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
     const request = JSON.parse(init?.body as string);
     modelRequest = request;
     sentToModel = request.messages;
+    const chunk = (delta: object, finish_reason: string | null) =>
+      `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
     await Bun.sleep(MODEL_MS);
+    if (breaksAfterOpening && request.messages.at(-1).role === "tool") {
+      return json({ error: { message: "bad request", code: 400 } }, 400);
+    }
+    if (cutOff) {
+      return new Response(chunk({ role: "assistant", content: "Half an" }, null), {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    }
     if (insertFails) {
       return new Promise<Response>((_, reject) =>
         init?.signal?.addEventListener("abort", () => {
@@ -46,8 +58,6 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
         }),
       );
     }
-    const chunk = (delta: object, finish_reason: string | null) =>
-      `data: ${JSON.stringify({ id: "x", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
     if (alwaysCallsTools && request.tool_choice !== "none") {
       const call = { index: 0, id: "c", type: "function" };
       const fn = { name: "getBibleVerse", arguments: '{"reference":"John 3:16"}' };
@@ -100,6 +110,8 @@ beforeEach(() => {
   insertFails = false;
   alwaysCallsTools = false;
   historyFails = false;
+  breaksAfterOpening = false;
+  cutOff = false;
   modelStopped = false;
   reply = "Peace.";
   opening = "";
@@ -161,4 +173,27 @@ test("without the chat history there is an error, not an answer that forgot it",
   historyFails = true;
   expect((await converse()).status).toBe(500);
   expect(sentToModel).toEqual([]);
+});
+
+test("an answer that breaks off gives an error and is not saved", async () => {
+  cutOff = true;
+  expect(await (await converse()).text()).toContain('"type":"error"');
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
+
+  cutOff = false;
+  alwaysCallsTools = true;
+  opening = "I hear you.";
+  breaksAfterOpening = true;
+  expect(await (await converse()).text()).toContain('"type":"error"');
+  expect(inserted.map((m) => m.role)).toEqual(["user", "user"]);
+});
+
+test("the verse goes back to the model with the call it belongs to", async () => {
+  alwaysCallsTools = true;
+  await (await converse()).text();
+  const call = { name: "getBibleVerse", arguments: '{"reference":"John 3:16"}' };
+  expect(sentToModel.slice(-2)).toMatchObject([
+    { role: "assistant", tool_calls: [{ id: "c", type: "function", function: call }] },
+    { role: "tool", tool_call_id: "c", content: expect.stringContaining("For God") },
+  ]);
 });
