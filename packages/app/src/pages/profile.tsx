@@ -15,8 +15,11 @@ const QUESTIONS: [PreferenceKey, string, string?][] = [
 ];
 
 export function ProfilePage() {
-  const { user, preferences, savePreference } = usePreferences();
+  const { user, preferences, note, savePreference } = usePreferences();
   const { theme } = useTheme(preferences);
+
+  const isChild = preferences.age_group === "child";
+  const remembers = preferences.memory !== "off";
 
   const choose = (key: PreferenceKey, value: string) => {
     // A second tap takes the choice back. The colours always need one.
@@ -54,6 +57,41 @@ export function ProfilePage() {
           </fieldset>
         );
       })}
+
+      <fieldset disabled={!user}>
+        <legend className="font-display text-xl font-bold">What I remember about you</legend>
+        {isChild ? (
+          <p className="text-muted-foreground">For the age "Child", memory is always off.</p>
+        ) : (
+          <>
+            <p className="text-muted-foreground">
+              {remembers
+                ? "An AI writes this short note from your messages, so that a new chat does not start from zero. It can make mistakes."
+                : "Memory is off. A new chat uses nothing from earlier ones."}
+            </p>
+            {remembers && (
+              <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-secondary px-4 py-3">
+                {note || "Nothing yet. The note comes when you open the app again after a chat."}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {remembers && note && (
+                <Button variant="outline" onClick={() => savePreference({ about_note: null })}>
+                  Delete the note
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() =>
+                  savePreference({ about_note: null, memory: remembers ? "off" : undefined })
+                }
+              >
+                {remembers ? "Turn memory off and delete the note" : "Turn memory on"}
+              </Button>
+            </div>
+          </>
+        )}
+      </fieldset>
 
       <p className="text-muted-foreground">Signed in as {user?.email}</p>
     </main>

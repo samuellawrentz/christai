@@ -2,7 +2,11 @@ import { expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import type { User } from "@supabase/supabase-js";
 
-const user = { id: "new", email: "new@example.com", preferences: null as object | null };
+const user = {
+  ...{ id: "new", email: "new@example.com", preferences: null as object | null },
+  about_note: null as string | null,
+};
+let newNote: string | undefined;
 const jesus = { id: 1, slug: "jesus", display_name: "Jesus Christ", is_active: true };
 const chat = {
   id: "3f0c1b52-7c0e-4f6e-9a55-0d6b6a1c9e11",
@@ -47,6 +51,10 @@ async function answer(path: string, init?: RequestInit) {
     Object.assign(user, JSON.parse(init.body as string));
   }
   if (path === "/users/me") return Response.json({ data: user });
+  if (path === "/users/me/note") {
+    if (newNote) user.about_note = newNote;
+    return Response.json({ data: { changed: !!newNote } });
+  }
   if (path === "/figures") return Response.json({ data: [jesus] });
   if (path === "/figures/jesus") return Response.json({ data: jesus });
   if (path === "/conversations/first") {
@@ -420,6 +428,25 @@ test("a choice made on another device stays", async () => {
   user.preferences = { age_group: "senior" };
   tap("Warm");
   await waitFor(() => expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" }));
+});
+
+test("the note comes in the background, and can be deleted and switched off", async () => {
+  await screen.findByText(/Nothing yet/);
+  newNote = "You have a sister, Lena.";
+  await queryClient.invalidateQueries({ queryKey: ["refresh-note"] });
+  await screen.findByText(newNote);
+
+  tap("Delete the note");
+  await waitFor(() => expect(user.about_note).toBeNull());
+  expect(screen.queryByText(newNote)).toBeNull();
+  expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" });
+
+  tap("Turn memory off and delete the note");
+  await waitFor(() => expect(user.preferences).toMatchObject({ memory: "off" }));
+  await screen.findByText(/Memory is off/);
+  tap("Turn memory on");
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" }));
+  newNote = undefined;
 });
 
 test("the switch in the menu and the preferences page agree on light and dark", async () => {

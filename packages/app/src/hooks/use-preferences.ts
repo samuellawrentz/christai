@@ -5,6 +5,7 @@ import { usersApi } from "../lib/api";
 import { USER_QUERY_KEY, useUser } from "./use-user";
 
 const SAVING = ["save-preference"];
+type Change = UserPreferences & { about_note?: null };
 
 /** `preferences` already holds the choices that are still on their way to the API. */
 export const usePreferences = () => {
@@ -12,7 +13,7 @@ export const usePreferences = () => {
   const queryClient = useQueryClient();
   const onTheirWay = useMutationState({
     filters: { mutationKey: SAVING, status: "pending" },
-    select: ({ state }) => state.variables as UserPreferences,
+    select: ({ state }) => state.variables as Change,
   });
 
   const { mutate } = useMutation({
@@ -20,9 +21,9 @@ export const usePreferences = () => {
     // The API replaces all preferences. So one request at a time, each built on what is saved now,
     // also from another device.
     scope: { id: "preferences" },
-    mutationFn: async (change: UserPreferences) => {
+    mutationFn: async ({ about_note, ...change }: Change) => {
       const { preferences } = await usersApi.getMe();
-      return usersApi.updatePreferences({ ...preferences, ...change });
+      return usersApi.updatePreferences({ ...preferences, ...change }, { about_note });
     },
     onSuccess: (saved) => queryClient.setQueryData(USER_QUERY_KEY, saved),
     // Light or dark can stay on this device, so that message is about the account.
@@ -34,6 +35,11 @@ export const usePreferences = () => {
       ),
   });
 
-  const preferences: UserPreferences = Object.assign({}, user?.preferences, ...onTheirWay);
-  return { user, preferences, savePreference: mutate };
+  const { about_note, ...preferences }: Change = Object.assign(
+    {},
+    user?.preferences,
+    ...onTheirWay,
+  );
+  const note = about_note === null ? null : user?.about_note;
+  return { user, preferences, note, savePreference: mutate };
 };

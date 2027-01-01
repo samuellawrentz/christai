@@ -4,6 +4,24 @@ import { usersApi } from "../lib/api";
 import { useAuth } from "../shared/hooks/use-auth";
 
 export const USER_QUERY_KEY = ["user", "me"] as const;
+export const NOTE_QUERY_KEY = ["refresh-note"];
+
+/** Brings the note about the user up to date when they open the app or come back after an hour. */
+export const useFreshNote = () => {
+  const { user } = useUser();
+  const queryClient = useQueryClient();
+  useQuery({
+    queryKey: [...NOTE_QUERY_KEY, user?.id],
+    queryFn: async () => {
+      const { changed } = await usersApi.refreshNote();
+      if (changed) queryClient.invalidateQueries({ queryKey: USER_QUERY_KEY });
+      return changed;
+    },
+    enabled: !!user,
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
+};
 
 export const useUser = () => {
   const { user: authUser } = useAuth();
