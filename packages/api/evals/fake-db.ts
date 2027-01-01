@@ -37,20 +37,22 @@ export async function answerFromTables(tables: Tables, url: URL, init?: RequestI
     return Response.json(isOne ? row : [row]);
   }
 
-  const joined = rows.map((row) => ({
+  const join = (row: Row): Row => ({
     ...row,
-    figures: tables.figures?.find(({ id }) => id === row.figure_id),
-    conversations: tables.conversations?.find(({ id }) => id === row.conversation_id),
-  }));
+    figures: tables.figures?.find(({ id }) => id === row.figure_id) ?? null,
+    conversations: tables.conversations
+      ?.filter(({ id }) => id === row.conversation_id)
+      .map(join)[0],
+  });
   const { order, limit, or, select, columns: _, ...filters } = Object.fromEntries(url.searchParams);
   // An ordinary join keeps the row, so a filter on it does not do what it looks like.
-  const join = Object.keys(filters)
+  const other = Object.keys(filters)
     .find((path) => path.includes("."))
     ?.split(".")[0];
-  if (join && !select?.includes(`${join}!inner`)) throw new Error(`${join} needs !inner`);
-  let found: Row[] = joined.filter((row) =>
-    Object.entries(filters).every(([path, filter]) => passes(row, path, filter)),
-  );
+  if (other && !select?.includes(`${other}!inner`)) throw new Error(`${other} needs !inner`);
+  let found: Row[] = rows
+    .map(join)
+    .filter((row) => Object.entries(filters).every(([path, filter]) => passes(row, path, filter)));
   if (or) {
     const parts = or.slice(1, -1).split(",");
     found = found.filter((row) =>
