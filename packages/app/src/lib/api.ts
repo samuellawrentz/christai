@@ -91,6 +91,11 @@ export const conversationsApi = {
       method: "POST",
       body: JSON.stringify({ figure_id: figureId }),
     }),
+  saveFirst: (chat: { chat: string; proof: string }) =>
+    authenticatedRequest<{ id: string }>("/conversations/first", {
+      method: "POST",
+      body: JSON.stringify(chat),
+    }),
   getMessages: (conversationId: string) =>
     authenticatedRequest<Message[]>(`/conversations/${conversationId}/messages`),
   delete: (id: string) =>

@@ -19,6 +19,8 @@ const old = {
 };
 const chats = [old];
 const sent: string[] = [];
+const firstChats: string[] = [];
+let firstChatStatus = 200;
 let saved: object[] = [];
 let messagesFail = false;
 let messagesWait: Promise<void> | undefined;
@@ -36,6 +38,10 @@ async function answer(path: string, init?: RequestInit) {
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
   if (path === "/figures/jesus") return Response.json({ data: jesus });
+  if (path === "/conversations/first") {
+    firstChats.push(init?.body as string);
+    return Response.json({ data: { id: chat.id } }, { status: firstChatStatus });
+  }
   if (path === "/conversations" && init?.method === "POST") {
     chats.unshift({ ...chat, title: "", updated_at: "2027-01-01" });
     return Response.json({ data: chat });
@@ -78,16 +84,18 @@ process.env.VITE_SUPABASE_ANON_KEY = "public";
 process.env.VITE_API_URL = "https://api.test";
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   answer(new URL(input instanceof Request ? input.url : input).pathname, init)) as typeof fetch;
-localStorage.setItem(
-  "sb-db-auth-token",
-  JSON.stringify({
-    access_token: "a.b.c",
-    refresh_token: "r",
-    token_type: "bearer",
-    expires_at: Date.now() / 1000 + 3600,
-    user,
-  }),
-);
+const signIn = () =>
+  localStorage.setItem(
+    "sb-db-auth-token",
+    JSON.stringify({
+      access_token: "a.b.c",
+      refresh_token: "r",
+      token_type: "bearer",
+      expires_at: Date.now() / 1000 + 3600,
+      user,
+    }),
+  );
+signIn();
 document.body.innerHTML = '<div id="root"></div>';
 let music = "never started";
 let musicFails = true;
@@ -307,6 +315,47 @@ test("a line picked on the landing page waits in the field after sign-in", async
   useAuthStore.setState({ user: { id: "new" } as User });
   const field = await screen.findByRole("textbox", { name: "Write to Jesus" });
   expect((field as HTMLTextAreaElement).value).toBe("I feel alone.");
+});
+
+const signInAfterWriting = async (status: number) => {
+  useAuthStore.setState({ user: null });
+  await screen.findByRole("button", { name: "Continue with Google" });
+  sessionStorage.setItem("start-at", "/chats/new/jesus");
+  sessionStorage.setItem(
+    "first-chats",
+    JSON.stringify({ jesus: { before: { chat: "{}", proof: "ab" }, draft: "And tomorrow?" } }),
+  );
+  firstChatStatus = status;
+  signIn();
+  useAuthStore.setState({ user: { id: "new" } as User });
+};
+
+test("what a visitor wrote is saved after sign-in, and the message that waited is sent", async () => {
+  const [before, saves] = [sent.length, firstChats.length];
+  await signInAfterWriting(200);
+  await waitFor(() => expect(sent).toHaveLength(before + 1));
+  expect(sent.at(-1)).toContain("And tomorrow?");
+  expect(location.pathname).toBe(`/chats/${chat.id}`);
+  expect(firstChats.slice(saves)).toEqual(['{"chat":"{}","proof":"ab"}']);
+  expect(sessionStorage.getItem("first-chats")).not.toMatch(/proof|tomorrow/);
+});
+
+test("the copy stays when saving fails, and goes when the server never takes it", async () => {
+  await signInAfterWriting(500);
+  await screen.findByText(/Reload the page to try again/);
+  expect(sessionStorage.getItem("first-chats")).toContain("proof");
+
+  await signInAfterWriting(400);
+  await screen.findByText("Your first messages could not be saved.");
+  expect(sessionStorage.getItem("first-chats")).not.toContain("proof");
+  const field = await screen.findByRole("textbox", { name: "Write to Jesus" });
+  expect((field as HTMLTextAreaElement).value).toBe("And tomorrow?");
+});
+
+test("sign-out also forgets what was written before sign-in", async () => {
+  expect(sessionStorage.getItem("first-chats")).toContain("tomorrow");
+  useAuthStore.setState({ user: null });
+  await waitFor(() => expect(sessionStorage.getItem("first-chats")).toBeNull());
 });
 
 test("a cancelled Google sign-in says so, once", async () => {
