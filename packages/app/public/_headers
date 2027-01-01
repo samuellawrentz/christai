@@ -1,0 +1,4 @@
+# The address of a shared chat opens it. no-transform keeps Cloudflare from adding its visitor counter.
+/share/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Referrer-Policy: no-referrer
