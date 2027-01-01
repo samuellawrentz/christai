@@ -426,183 +426,30 @@ summary:focus-visible {
   height: 34px;
 }
 
-/* ---- Editorial document (privacy / terms) --------------------- */
-.editorial-doc {
-  position: relative;
-  z-index: 1;
-  padding: 9rem 1.5rem 6rem;
-}
+/* ---- Legal pages --------------------------------------------- */
+.editorial-doc { padding: 3rem 1.25rem 6rem; }
+.editorial-shell { max-width: 44rem; margin: 0 auto; }
+.editorial-title { margin: 0.75rem 0; font-size: var(--step-5); font-weight: 800; }
+.editorial-dateline, .editorial-prose p, .editorial-prose li { color: var(--color-soft); }
+.editorial-dateline { margin-bottom: 2.5rem; }
+.editorial-card { padding: 1.5rem 1.75rem; background: var(--color-sky); }
+.editorial-card--accent { background: var(--color-ink); }
+.editorial-card--accent, .editorial-prose .editorial-card--accent * { color: #fff; }
 
-.editorial-shell {
-  max-width: 60rem;
-  margin: 0 auto;
-}
+.editorial-prose section { margin-bottom: 2.75rem; scroll-margin-top: 1.5rem; }
+.editorial-prose h2 { margin-bottom: 1rem; font-size: var(--step-3); font-weight: 700; }
+.editorial-prose h3 { margin: 1.5rem 0 0.75rem; font-size: var(--step-1); font-weight: 700; line-height: 1.3; }
+.editorial-prose p { margin-bottom: 1rem; }
+.editorial-prose ul { margin-bottom: 1rem; padding-left: 1.25rem; list-style: disc; }
+.editorial-prose li { margin-bottom: 0.5rem; }
+.editorial-prose li::marker { color: var(--color-blue); }
+.editorial-prose a { color: var(--color-blue); text-decoration: underline; text-underline-offset: 0.2em; }
+.editorial-prose strong { color: var(--color-ink); }
 
-.editorial-eyebrow {
-  font-family: 'Esteban', Georgia, serif;
-  font-size: 0.72rem;
-  letter-spacing: 0.34em;
-  text-transform: uppercase;
-  color: var(--color-ochre-dark);
-}
-
-.editorial-title {
-  font-family: 'Texturina', Georgia, serif;
-  font-size: var(--step-4);
-  color: var(--color-ink);
-  margin: 1rem 0 1rem;
-  line-height: 1;
-}
-
-.editorial-dateline {
-  font-family: 'Esteban', Georgia, serif;
-  font-size: var(--step--1);
-  color: var(--color-stone);
-  letter-spacing: 0.02em;
-}
-
-.editorial-rule {
-  height: 1px;
-  background: linear-gradient(90deg, var(--color-ochre), transparent);
-  margin: 2.5rem 0 3rem;
-}
-
-/* Inset card for ToC and contact blocks */
-.editorial-card {
-  background: rgba(250, 246, 238, 0.7);
-  border: 1px solid rgba(196, 163, 90, 0.28);
-  border-radius: 4px;
-  padding: 1.75rem 2rem;
-  box-shadow: var(--shadow-soft);
-}
-
-.editorial-card--accent {
-  background: var(--color-ink);
-  border-color: rgba(196, 163, 90, 0.3);
-}
-
-.editorial-card--accent,
-.editorial-card--accent * {
-  color: var(--color-cream);
-}
-
-/* Long-form prose styling for legal pages */
-.editorial-prose section {
-  scroll-margin-top: 6rem;
-  margin-bottom: 2.75rem;
-}
-
-.editorial-prose h2 {
-  font-family: 'Texturina', Georgia, serif;
-  font-size: var(--step-2);
-  color: var(--color-ink);
-  margin-bottom: 1rem;
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-}
-
-.editorial-prose h3 {
-  font-family: 'Texturina', Georgia, serif;
-  font-size: var(--step-1);
-  color: var(--color-ink-soft);
-  margin: 1.5rem 0 0.75rem;
-}
-
-.editorial-prose p {
-  color: var(--color-warm-gray);
-  margin-bottom: 1rem;
-  line-height: 1.75;
-}
-
-.editorial-prose ul {
-  list-style: none;
-  padding-left: 1.5rem;
-  margin-bottom: 1rem;
-}
-
-.editorial-prose ul li {
-  position: relative;
-  color: var(--color-warm-gray);
-  margin-bottom: 0.6rem;
-  line-height: 1.7;
-}
-
-.editorial-prose ul li::before {
-  content: '✣';
-  position: absolute;
-  left: -1.5rem;
-  color: var(--color-ochre);
-  font-size: 0.8em;
-  top: 0.15em;
-}
-
-.editorial-prose ul ul {
-  margin-top: 0.6rem;
-  margin-bottom: 0;
-}
-
-.editorial-prose ul ul li::before {
-  content: '·';
-  font-size: 1.4em;
-  top: -0.15em;
-}
-
-.editorial-prose a {
-  color: var(--color-ochre-dark);
-  text-decoration: none;
-  border-bottom: 1px solid rgba(154, 125, 58, 0.4);
-  transition: color 0.25s ease, border-color 0.25s ease;
-}
-
-.editorial-prose a:hover {
-  color: var(--color-terracotta);
-  border-color: var(--color-terracotta);
-}
-
-.editorial-prose strong {
-  color: var(--color-ink);
-  font-weight: 600;
-}
-
-.editorial-toc ol {
-  list-style: none;
-  counter-reset: toc;
-  padding: 0;
-  margin: 0;
-  columns: 2;
-  column-gap: 2rem;
-}
-
-.editorial-toc li {
-  counter-increment: toc;
-  margin-bottom: 0.55rem;
-  break-inside: avoid;
-}
-
-.editorial-toc a {
-  font-family: 'Esteban', Georgia, serif;
-  font-size: 0.92rem;
-  color: var(--color-warm-gray);
-  text-decoration: none;
-  transition: color 0.25s ease;
-}
-
-.editorial-toc a::before {
-  content: counter(toc, decimal-leading-zero);
-  color: var(--color-ochre);
-  margin-right: 0.6rem;
-  font-size: 0.78em;
-  letter-spacing: 0.05em;
-}
-
-.editorial-toc a:hover {
-  color: var(--color-terracotta);
-}
-
-@media (max-width: 640px) {
-  .editorial-toc ol { columns: 1; }
-}
+.editorial-toc h2 { margin-bottom: 1rem; font-size: var(--step-1); font-weight: 700; }
+.editorial-toc ol { padding-left: 1.5rem; list-style: decimal; columns: 2 15rem; column-gap: 2.5rem; }
+.editorial-toc li { margin-bottom: 0.4rem; }
+.editorial-toc a:hover { text-decoration: underline; }
 
 /* ---- Hide scrollbar for horizontal scroll --------------------- */
 .scrollbar-hide {
