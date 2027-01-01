@@ -30,6 +30,7 @@ let modelStopped = false;
 let historyFails = false;
 let breaksAfterOpening = false;
 let cutOff = false;
+let hostFails = false;
 let modelIsFast = false;
 let toolArguments = ['{"refer', 'ence":"John 3:16"}'];
 let title: string | null = "t";
@@ -52,6 +53,13 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
       return new Response(chunk({ role: "assistant", content: "Half an" }, null), {
         headers: { "Content-Type": "text/event-stream" },
       });
+    }
+    if (hostFails) {
+      const failed = { error: { message: "down" }, choices: [{ finish_reason: "error" }] };
+      return new Response(
+        `${chunk({ role: "assistant", content: "Half an" }, null)}data: ${JSON.stringify(failed)}\n\n`,
+        { headers: { "Content-Type": "text/event-stream" } },
+      );
     }
     if (!request.stream) return json({ choices: [{ message: { content: '"Rest"' } }] });
     if (insertFails && !modelIsFast) {
@@ -128,6 +136,7 @@ beforeEach(() => {
   historyFails = false;
   breaksAfterOpening = false;
   cutOff = false;
+  hostFails = false;
   modelIsFast = false;
   toolArguments = ['{"refer', 'ence":"John 3:16"}'];
   title = "t";
@@ -204,11 +213,16 @@ test("an answer that breaks off gives an error and is not saved", async () => {
   expect(inserted.map((m) => m.role)).toEqual(["user"]);
 
   cutOff = false;
+  hostFails = true;
+  expect(await (await converse()).text()).toContain('"type":"error"');
+  expect(inserted.map((m) => m.role)).toEqual(["user", "user"]);
+
+  hostFails = false;
   alwaysCallsTools = true;
   opening = "I hear you.";
   breaksAfterOpening = true;
   expect(await (await converse()).text()).toContain('"type":"error"');
-  expect(inserted.map((m) => m.role)).toEqual(["user", "user"]);
+  expect(inserted.map((m) => m.role)).toEqual(["user", "user", "user"]);
 });
 
 test("the verse goes back to the model with the call it belongs to", async () => {
