@@ -11,6 +11,7 @@ async function requireOwner(
     .select("id")
     .eq("id", conversationId)
     .eq("user_id", userId)
+    .eq("is_deleted", false)
     .maybeSingle();
   if (error) throw new Error(`Failed to fetch conversation: ${error.message}`);
   if (!data) throw new Error("Conversation not found");

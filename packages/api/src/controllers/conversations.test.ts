@@ -10,6 +10,8 @@ const chat = { id, user_id: "owner", title: "A heavy day", is_bookmarked: false,
 const message = { id: "m1", role: "user", content: "private words" };
 
 let changes: string[] = [];
+let deleted = false;
+let databaseDown = false;
 const realFetch = globalThis.fetch;
 // A database without rules of its own: it only applies the filters the API sends.
 globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) => {
@@ -22,8 +24,10 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   }
   if (table === "users") return Response.json({ preferences: {} });
   if (table === "conversations") {
+    if (databaseDown) return Response.json({ message: "no connection" }, { status: 400 });
     const filter = url.searchParams.get("user_id");
-    const rows = !filter || filter === "eq.owner" ? [chat] : [];
+    const hidden = deleted && url.searchParams.get("is_deleted") === "eq.false";
+    const rows = !hidden && (!filter || filter === "eq.owner") ? [chat] : [];
     if (method !== "GET" && rows.length) changes.push(method);
     if (!single) return Response.json(rows);
     if (rows.length) return Response.json(chat);
@@ -52,6 +56,8 @@ const call = (user: string, method: string, path: string, body?: object) =>
 
 beforeEach(() => {
   changes = [];
+  deleted = false;
+  databaseDown = false;
 });
 
 const actions: [string, string, object?][] = [
@@ -84,4 +90,23 @@ test("another user cannot write in the chat", async () => {
   const res = await call("other", "POST", "/chats/converse", { conversationId: id, message: "hi" });
   expect(res.status).toBe(500);
   expect(changes).toEqual([]);
+});
+
+test("a deleted chat does not open and cannot be shared", async () => {
+  deleted = true;
+  for (const [method, path] of [
+    ["GET", "messages"],
+    ["POST", "share"],
+  ]) {
+    const res = await call("owner", method!, `/conversations/${id}/${path}`);
+    expect(res.status).toBe(500);
+    expect(await res.text()).not.toContain("private words");
+  }
+  expect(changes).toEqual([]);
+});
+
+test("a database error is not called a missing chat", async () => {
+  databaseDown = true;
+  const res = await call("owner", "GET", `/conversations/${id}/messages`);
+  expect((await res.json()).error).toContain("no connection");
 });
