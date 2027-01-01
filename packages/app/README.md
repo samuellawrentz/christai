@@ -25,6 +25,8 @@ Create a `.env.local` file with:
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
 VITE_API_URL=https://api.talktojesustoday.com
+# Optional. With it, a visitor can write two messages before sign-in.
+VITE_TURNSTILE_SITE_KEY=
 ```
 
 ## 🚀 Deployment

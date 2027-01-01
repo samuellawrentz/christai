@@ -55,9 +55,14 @@ export function startCheck(box: HTMLElement) {
         sitekey: siteKey(),
         // Shows a box only when the person must click something.
         appearance: "interaction-only",
-        callback: (token: string) => give(token),
+        callback: (token: string) => {
+          give(token);
+          // After an error Turnstile tries again by itself: this token is then the good one.
+          next = Promise.resolve(token);
+        },
         // A new token comes by itself.
         "expired-callback": expect,
+        "unsupported-callback": () => fail(),
         "error-callback": () => {
           fail();
           return true;
