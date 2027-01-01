@@ -46,7 +46,7 @@ const readTime = Math.max(1, Math.ceil(wordCount / 200));
 <BaseLayout
   title={post.data.title}
   description={post.data.description}
-  image={post.data.image}
+  image={featuredImage?.src}
   url={`/blog/${post.slug}/`}
 >
   <main class="article-page">
