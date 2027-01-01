@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Message } from "@christianai/shared/types/api/models";
-import { convertToUIMessages, textOf } from "./message-adapter";
+import { convertToUIMessages, textOf, withoutRepeats } from "./message-adapter";
 
 const createMessage = (overrides: Partial<Message> = {}): Message => ({
   id: crypto.randomUUID(),
@@ -79,4 +79,15 @@ test("textOf keeps the words written before and after a verse lookup", () => {
     { type: "text" as const, text: "Rest." },
   ];
   expect(textOf({ id: "1", role: "assistant", parts })).toBe("I hear you.\n\nRest.");
+});
+
+test("a question that was asked again shows once", () => {
+  const messages = [
+    createMessage({ content: "Why?" }),
+    createMessage({ content: "Why?" }),
+    createMessage({ role: "assistant", content: "Answer" }),
+    createMessage({ content: "Why?" }),
+  ];
+
+  expect(withoutRepeats(messages).map((m) => m.role)).toEqual(["user", "assistant", "user"]);
 });

@@ -83,7 +83,9 @@ export function ProfilePage() {
               </div>
 
               <div className="pt-4">
-                <Button onClick={() => setDialogOpen(true)}>Change</Button>
+                <Button onClick={() => setDialogOpen(true)} disabled={!user}>
+                  Change
+                </Button>
               </div>
             </div>
           </CardContent>

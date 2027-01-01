@@ -107,7 +107,7 @@ function App() {
               <Route path="/share/:token" element={<SharePage />} />
               <Route element={<ProtectedRoute />}>
                 <Route element={<AppLayout />}>
-                  <Route path="/home" element={<NewConversationPage />} />
+                  <Route path="/home" element={<NewConversationPage key="home" />} />
                   <Route path="/chats" element={<ChatsListPage />} />
                   <Route path="/chats/new/:slug" element={<NewConversationPage />} />
                   <Route path="/chats/:conversationId" element={<ConversationPage />} />
