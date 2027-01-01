@@ -83,7 +83,8 @@ export const SharePage = () => {
         />
         <div className="flex flex-col flex-1">
           <h1 className="font-display text-2xl font-bold">
-            {conversation?.title || `Talk with ${figure?.display_name}`}
+            {conversation?.title ||
+              `Talk with ${figure?.display_name ?? "a person from the Bible"}`}
           </h1>
           <span className="text-sm text-muted-foreground">{figure?.display_name}</span>
         </div>

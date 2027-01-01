@@ -12,7 +12,7 @@ import { PreferencesDialog } from "../components/preferences-dialog";
 import { usePreferences } from "../hooks/use-preferences";
 
 export function ProfilePage() {
-  const { user, savePreferences } = usePreferences();
+  const { user, loading, savePreferences } = usePreferences();
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const handleSave = async (preferences: UserPreferences) => {
@@ -83,7 +83,9 @@ export function ProfilePage() {
               </div>
 
               <div className="pt-4">
-                <Button onClick={() => setDialogOpen(true)}>Change</Button>
+                <Button onClick={() => setDialogOpen(true)} disabled={loading}>
+                  Change
+                </Button>
               </div>
             </div>
           </CardContent>

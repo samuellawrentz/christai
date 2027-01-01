@@ -44,16 +44,7 @@ export function AppSidebar() {
     await signOut();
   };
 
-  // Get last 20 conversations sorted by last_message_at or created_at
-  const recentConversations = [...conversations]
-    .sort((a, b) => {
-      const aDate = a.last_message_at || a.updated_at;
-      const bDate = b.last_message_at || b.updated_at;
-      return new Date(bDate).getTime() - new Date(aDate).getTime();
-    })
-    .slice(0, 20);
-
-  const groupedChats = groupConversationsByDate(recentConversations);
+  const groupedChats = groupConversationsByDate(conversations.slice(0, 20));
 
   return (
     <Sidebar>
@@ -69,7 +60,7 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            {recentConversations.length === 0 ? (
+            {conversations.length === 0 ? (
               <p className="px-2 py-4 text-sm text-muted-foreground">Your chats will show here.</p>
             ) : (
               <SidebarMenu>

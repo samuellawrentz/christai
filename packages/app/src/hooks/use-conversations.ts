@@ -1,14 +1,19 @@
-import type { Figure, Message } from "@christianai/shared/types/api/models";
+import type { Conversation, Figure, Message } from "@christianai/shared/types/api/models";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { toast } from "sonner";
 import { conversationsApi } from "@/lib/api";
 import { convertToUIMessages } from "@/utils/message-adapter";
 
+const lastUsed = (chat: Conversation) =>
+  new Date(chat.last_message_at || chat.updated_at).getTime();
+const newestFirst = (chats: Conversation[]) => chats.toSorted((a, b) => lastUsed(b) - lastUsed(a));
+
 export function useConversations() {
   return useQuery({
     queryKey: ["conversations"],
     queryFn: conversationsApi.list,
+    select: newestFirst,
     staleTime: 30 * 1000, // 30 seconds (conversations update frequently)
   });
 }

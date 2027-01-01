@@ -47,7 +47,7 @@ export const ConversationPage = () => {
   const initialMessageRef = useRef<{ [key: string]: string | undefined }>({});
   const stateMessage = (location.state as { initialMessage?: string })?.initialMessage;
 
-  if (conversationId && stateMessage && !initialMessageRef.current[conversationId]) {
+  if (conversationId && stateMessage && initialMessageRef.current[conversationId] === undefined) {
     initialMessageRef.current[conversationId] = stateMessage;
   }
 
@@ -68,6 +68,10 @@ export const ConversationPage = () => {
       key={conversationId}
       conversationId={conversationId}
       initialMessage={initialMessageRef.current[conversationId]}
+      // Coming back to this chat must not send the message again.
+      onInitialMessageSent={() => {
+        initialMessageRef.current[conversationId] = "";
+      }}
     />
   );
 };
@@ -75,10 +79,8 @@ export const ConversationPage = () => {
 function ConversationLoader({
   conversationId,
   initialMessage,
-}: {
-  conversationId: string;
-  initialMessage?: string;
-}) {
+  onInitialMessageSent,
+}: Omit<ConversationCoreProps, "messagesData">) {
   const {
     data: messagesData,
     isLoading: msgsLoading,
@@ -105,6 +107,7 @@ function ConversationLoader({
       conversationId={conversationId}
       messagesData={messagesData}
       initialMessage={initialMessage}
+      onInitialMessageSent={onInitialMessageSent}
     />
   );
 }
@@ -113,9 +116,15 @@ interface ConversationCoreProps {
   conversationId: string;
   messagesData: UIMessage[];
   initialMessage?: string;
+  onInitialMessageSent: () => void;
 }
 
-function ConversationCore({ conversationId, messagesData, initialMessage }: ConversationCoreProps) {
+function ConversationCore({
+  conversationId,
+  messagesData,
+  initialMessage,
+  onInitialMessageSent,
+}: ConversationCoreProps) {
   const [input, setInput] = useState("");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
@@ -160,7 +169,7 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
     // The first answer also gives the chat its title.
     onFinish: () => {
       queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
-      queryClient.invalidateQueries({ queryKey: ["conversations", conversationId], exact: true });
+      queryClient.invalidateQueries({ queryKey: ["conversations", conversationId] });
     },
   });
   const busy = status === "submitted" || status === "streaming";
@@ -171,19 +180,20 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
 
   // Sync messages imperatively when data changes — useChat's messages prop is initialization-only
   useEffect(() => {
-    if (messagesData && messagesData.length > 0) {
-      // A refetch can land while an answer is coming in: never go back to fewer messages.
+    if (!busy && messagesData && messagesData.length > 0) {
+      // A refetch can be older than the last answer: never go back to fewer messages.
       setMessages((shown) => (messagesData.length < shown.length ? shown : messagesData));
     }
-  }, [messagesData, setMessages]);
+  }, [busy, messagesData, setMessages]);
 
   // Send initial message once
   useEffect(() => {
     if (initialMessage && !initialMessageSentRef.current) {
       initialMessageSentRef.current = true;
+      onInitialMessageSent();
       sendMessage({ text: initialMessage });
     }
-  }, [initialMessage, sendMessage]);
+  }, [initialMessage, onInitialMessageSent, sendMessage]);
 
   // Title editing handlers
   const startEditingTitle = () => {
@@ -335,7 +345,7 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
           )}
           {noAnswer && (
             <div role="alert" className="flex flex-wrap items-center gap-3">
-              No answer came back.
+              {answered ? "The answer was cut off." : "No answer came back."}
               <Button variant="outline" onClick={() => regenerate()}>
                 Ask again
               </Button>
