@@ -67,9 +67,12 @@ export const chats = (app: AppType) => {
       }
       const history = historyResult.data.reverse();
       // "Ask again" sends a question that is already saved and has no answer: use the saved one.
-      const last = history.at(-1);
-      const isRetry = last?.role === "user" && last.content === message;
-      if (isRetry) history.pop();
+      // Older chats can hold it more than once.
+      let isRetry = false;
+      while (history.at(-1)?.role === "user" && history.at(-1)?.content === message) {
+        history.pop();
+        isRetry = true;
+      }
       const userPreferences = userData?.preferences || {};
 
       const bibleTools = createBibleTools();
@@ -136,17 +139,17 @@ export const chats = (app: AppType) => {
           // An answer without its question must not stay in the chat.
           if ((await savingUserMessage).error) return;
 
-          // The first try can still be running when the user asks again: keep one answer.
-          if (isRetry) {
-            const { data: newest } = await supabase
-              .from("messages")
-              .select("role")
-              .eq("conversation_id", conversationId)
-              .order("timestamp", { ascending: false })
-              .limit(1)
-              .maybeSingle();
-            if (newest?.role === "assistant") return;
-          }
+          // The first try can still be running when the user asks again: keep the answer that
+          // came first. shortcut: two answers in the same moment are both saved, a unique key in
+          // the database would stop that.
+          const { data: newest } = await supabase
+            .from("messages")
+            .select("role")
+            .eq("conversation_id", conversationId)
+            .order("timestamp", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (newest?.role === "assistant") return;
 
           const durationMs = Date.now() - startTime;
 

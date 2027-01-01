@@ -28,7 +28,7 @@ let reply = "Peace.";
 let opening = "";
 let modelStopped = false;
 let historyFails = false;
-let unanswered = "";
+let unanswered: string[] = [];
 let answeredMeanwhile = false;
 let breaksAfterOpening = false;
 let cutOff = false;
@@ -118,7 +118,7 @@ globalThis.fetch = (async (input: Request | string | URL, init?: RequestInit) =>
   if (answeredMeanwhile && url.searchParams.get("limit") === "1") {
     return json([{ role: "assistant" }]);
   }
-  const all = unanswered ? [...stored, { role: "user", content: unanswered }] : stored;
+  const all = [...stored, ...unanswered.map((content) => ({ role: "user", content })), ...inserted];
   const rows = url.searchParams.get("order") === "timestamp.desc" ? all.toReversed() : all;
   return json(rows.slice(0, Number(url.searchParams.get("limit"))));
 }) as typeof fetch;
@@ -137,7 +137,7 @@ const converse = () =>
   );
 
 beforeEach(() => {
-  unanswered = "";
+  unanswered = [];
   answeredMeanwhile = false;
   insertFails = false;
   alwaysCallsTools = false;
@@ -223,14 +223,14 @@ test("an answer that breaks off gives an error and is not saved", async () => {
   cutOff = false;
   hostFails = true;
   expect(await (await converse()).text()).toContain('"type":"error"');
-  expect(inserted.map((m) => m.role)).toEqual(["user", "user"]);
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
 
   hostFails = false;
   alwaysCallsTools = true;
   opening = "I hear you.";
   breaksAfterOpening = true;
   expect(await (await converse()).text()).toContain('"type":"error"');
-  expect(inserted.map((m) => m.role)).toEqual(["user", "user", "user"]);
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
 });
 
 test("the verse goes back to the model with the call it belongs to", async () => {
@@ -266,22 +266,26 @@ test("a tool call without usable input does not end the answer", async () => {
 });
 
 test("asking again after no answer does not save or send the question twice", async () => {
-  unanswered = "new question";
+  unanswered = ["new question", "new question"];
   await (await converse()).text();
   expect(inserted.map((m) => m.role)).toEqual(["assistant"]);
   expect(sentToModel.filter((m) => m.content === "new question")).toHaveLength(1);
 });
 
 test("a new question after an unanswered one is saved and sent with it", async () => {
-  unanswered = "earlier question";
+  unanswered = ["earlier question"];
   await (await converse()).text();
   expect(inserted.map((m) => m.role)).toEqual(["user", "assistant"]);
   expect(sentToModel.slice(-2).map((m) => m.content)).toEqual(["earlier question", "new question"]);
 });
 
 test("asking again while the first answer is still coming saves one answer", async () => {
-  unanswered = "new question";
   answeredMeanwhile = true;
+  await (await converse()).text();
+  expect(inserted.map((m) => m.role)).toEqual(["user"]);
+
+  inserted = [];
+  unanswered = ["new question"];
   await (await converse()).text();
   expect(inserted).toEqual([]);
 });
