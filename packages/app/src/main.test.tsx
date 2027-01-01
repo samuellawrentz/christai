@@ -27,6 +27,10 @@ let connectionBreaks: () => void;
 const words = (delta: string) => ({ type: "text-delta", id: "t", delta });
 
 async function answer(path: string, init?: RequestInit) {
+  if (path.endsWith(".m4a")) {
+    if (musicFails) throw new TypeError("network");
+    return new Response("music");
+  }
   if (path === "/auth/v1/logout") return new Response(null, { status: 204 });
   if (path === "/users/me") return Response.json({ data: user });
   if (path === "/figures") return Response.json({ data: [jesus] });
@@ -84,6 +88,28 @@ localStorage.setItem(
   }),
 );
 document.body.innerHTML = '<div id="root"></div>';
+let music = "never started";
+let musicFails = true;
+const part = { gain: { setValueAtTime() {}, linearRampToValueAtTime() {} }, connect: () => part };
+globalThis.AudioContext = class {
+  decodeAudioData = async () => ({});
+  createBufferSource = () => ({
+    ...part,
+    start() {
+      music = "playing";
+    },
+  });
+  createGain = () => part;
+  resume = async () => {
+    if (music === "paused") music = "playing";
+  };
+  suspend = async () => {
+    music = "paused";
+  };
+  close = async () => {
+    music = "stopped";
+  };
+} as unknown as typeof AudioContext;
 // Needs the page that is set up above.
 const { screen, fireEvent, waitFor } = await import("@testing-library/react");
 
@@ -210,6 +236,40 @@ test("Ask again does nothing when the user wrote something new in the meantime",
   await screen.findByText("So.");
   await waitFor(() => expect(queryClient.isFetching()).toBe(0));
   expect(sent).toHaveLength(8);
+});
+
+test("the music plays until the user turns it off, and the app remembers that", async () => {
+  const showTab = (visible: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: !visible });
+    fireEvent(document, new Event("visibilitychange"));
+  };
+  expect(music).toBe("stopped"); // The file did not load until now.
+  musicFails = false;
+  showTab(false);
+  fireEvent.click(document.body);
+  await Bun.sleep(5); // Time enough to load, if it tried.
+  showTab(true);
+  expect(music).toBe("stopped");
+  fireEvent.click(document.body);
+  await waitFor(() => expect(music).toBe("playing"));
+  showTab(false);
+  expect(music).toBe("paused");
+  showTab(true);
+  expect(music).toBe("playing");
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Turn music off" })[0] as HTMLElement);
+  expect(music).toBe("stopped");
+  fireEvent.click(document.body);
+  expect(music).toBe("stopped");
+  // What the next visit reads.
+  const reloaded: typeof import("./hooks/use-music") = await import(
+    `./hooks/use-music?${Date.now()}`
+  );
+  expect(reloaded.useMusic.getState().on).toBe(false);
+
+  fireEvent.click(screen.getAllByRole("button", { name: "Turn music on" })[0] as HTMLElement);
+  fireEvent.click(document.body);
+  await waitFor(() => expect(music).toBe("playing"));
 });
 
 test("sign-out clears the chats from memory", async () => {
