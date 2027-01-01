@@ -48,28 +48,46 @@ ${JSON.stringify(user.about_note)}
 - If someone else writes in place of the user, tell nothing of it`;
 }
 
-/** What to save with it. A new time also stops a note that is being written at this moment. */
-export const noNote = () => ({ about_note: null, about_note_at: new Date().toISOString() });
+/** Every change of the note sets a new time, so what was read before that is not saved over it. */
+const sameNote = (at: string | null) => ["about_note_at", at ? "eq" : "is", at] as const;
+
+/** With random microseconds, so that two changes in one millisecond differ. */
+const now = () =>
+  new Date().toISOString().replace("Z", `${Math.floor(100 + Math.random() * 900)}Z`);
+
+export const noNote = () => ({ about_note: null, about_note_at: now() });
 
 /**
- * What to save when the user changes their data. The note goes when they delete it, and when memory
- * is off or the age is "Child". Nothing that they wrote until then goes into a later note.
+ * Saves what the user changes. The note goes when they delete it, and when memory is off or the age
+ * is "Child". Nothing that they wrote until then goes into a later note.
  */
-export async function withNoteRules(supabase: SupabaseClient, userId: string, change: Change) {
-  if (!change.preferences && change.about_note === undefined) return change;
-  const { data, error } = await supabase
-    .from("users")
-    .select("preferences")
-    .eq("id", userId)
-    .single<Pick<User, "preferences">>();
-  if (error) throw new Error(`Failed to load preferences: ${error.message}`);
-  const saved = data.preferences ?? {};
-  const preferences = change.preferences ?? saved;
-  if (change.about_note !== null && mayRemember(saved) && mayRemember(preferences))
-    return { ...change, preferences: { ...preferences, memory_from: saved.memory_from } };
+export async function saveUser(supabase: SupabaseClient, userId: string, change: Change) {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const { data: user, error } = await supabase
+      .from("users")
+      .select("preferences, about_note_at")
+      .eq("id", userId)
+      .single();
+    if (error) throw new Error(`Failed to load user profile: ${error.message}`);
 
-  const gone = noNote();
-  return { ...change, ...gone, preferences: { ...preferences, memory_from: gone.about_note_at } };
+    const saved: UserPreferences = user.preferences ?? {};
+    const preferences = { memory: saved.memory, ...(change.preferences ?? saved) };
+    // "on" is not kept: an old copy that holds it would undo a later switch off.
+    if (preferences.memory === "on") preferences.memory = undefined;
+    const keeps = change.about_note !== null && mayRemember(saved) && mayRemember(preferences);
+    const gone = noNote();
+    const memory_from = keeps ? saved.memory_from : gone.about_note_at;
+    const { data: profiles, error: saveError } = await supabase
+      .from("users")
+      .update({ ...change, ...(!keeps && gone), preferences: { ...preferences, memory_from } })
+      .eq("id", userId)
+      .filter(...sameNote(user.about_note_at))
+      .select();
+    if (saveError) throw new Error(`Failed to update user profile: ${saveError.message}`);
+    if (profiles[0]) return profiles[0];
+    // The note changed in between: read again, so that an old copy does not bring it back.
+  }
+  throw new Error("Failed to update user profile: it changed at the same time");
 }
 
 /** Reads the messages that are new since the last note. Says if the note changed. */
@@ -89,6 +107,7 @@ export async function refreshNote(
   if (!mayRemember(preferences)) return false;
 
   // Without a note everything is read again, but nothing from before the user deleted it.
+  const readAt = now();
   const since = user.about_note === null ? preferences.memory_from : user.about_note_at;
   const { data: messages, error: readError } = await supabase
     .from("messages")
@@ -134,14 +153,12 @@ export async function refreshNote(
   const note = answer.startsWith(NOTHING) ? "" : answer.slice(0, MAX_LENGTH).toWellFormed();
 
   // Saved only if nobody deleted the note, switched memory off or deleted a chat in the meantime.
-  const save = supabase
+  const { data: saved, error: saveError } = await supabase
     .from("users")
-    .update({ about_note: note, about_note_at: messages[0]!.timestamp })
-    .eq("id", userId);
-  const { data: saved, error: saveError } = await (user.about_note_at
-    ? save.eq("about_note_at", user.about_note_at)
-    : save.is("about_note_at", null)
-  ).select("id");
+    .update({ about_note: note, about_note_at: readAt })
+    .eq("id", userId)
+    .filter(...sameNote(user.about_note_at))
+    .select("id");
   if (saveError) throw new Error(`Note not saved: ${saveError.message}`);
   return saved.length > 0 && note !== user.about_note;
 }

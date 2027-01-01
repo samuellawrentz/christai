@@ -11,13 +11,17 @@ let tables: Tables;
 let anna: Row;
 let written: string | null = "You have a sister, Lena.";
 let duringTheModel: () => unknown;
+let before: (request: string) => unknown;
 let toModel: string[] = [];
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: string, init?: RequestInit) => {
   const url = new URL(input);
   if (url.pathname === "/auth/v1/user") return Response.json({ id: "anna" });
-  if (url.host === "supabase.test") return answerFromTables(tables, url, init);
+  if (url.host === "supabase.test") {
+    await before(`${init?.method ?? "GET"} ${url.pathname.split("/").pop()}`);
+    return answerFromTables(tables, url, init);
+  }
   toModel.push(init?.body as string);
   if (JSON.parse(init!.body as string).stream)
     return new Response('data: {"choices":[{"finish_reason":"stop"}]}\n\n');
@@ -60,6 +64,7 @@ beforeEach(() => {
   };
   written = "You have a sister, Lena.";
   duringTheModel = () => {};
+  before = () => {};
   toModel = [];
 });
 
@@ -80,7 +85,7 @@ const read = () => JSON.parse(JSON.parse(toModel.at(-1)!).messages[1].content);
 test("the note is written from the user's own messages, then only from new ones", async () => {
   expect((await refresh()).data).toEqual({ changed: true });
   expect(read().newMessages.map(({ content }: Row) => content)).toEqual(["old words", "new words"]);
-  expect(anna).toMatchObject({ about_note: written, about_note_at: NEW });
+  expect(anna.about_note).toBe(written);
   expect(tables.users![1]!.about_note).toBe("Ben's note");
 
   expect((await refresh()).data).toEqual({ changed: false });
@@ -94,7 +99,9 @@ test("the note is written from the user's own messages, then only from new ones"
 test("nothing to keep gives an empty note, and no answer leaves the old one", async () => {
   written = "NOTHING";
   await refresh();
-  expect(anna).toMatchObject({ about_note: "", about_note_at: NEW });
+  expect(anna.about_note).toBe("");
+  await refresh();
+  expect(toModel).toHaveLength(1);
 
   Object.assign(anna, { about_note: "Old note", about_note_at: OLD });
   written = null;
@@ -109,7 +116,7 @@ test("no note for a child, with memory off, or when the note is switched off", a
     expect(anna).toMatchObject({ about_note: null, preferences, first_name: "Anna" });
     await refresh();
     // What they wrote in that time stays out also later.
-    await change({ preferences: {} });
+    await change({ preferences: { memory: "on" } });
     await refresh();
   }
   anna.preferences = {};
@@ -157,6 +164,62 @@ test("a note that is being written is not saved after a delete or a switch off",
     expect(anna.about_note).toBeNull();
   }
   expect(toModel).toHaveLength(3);
+});
+
+test("a chat is not deleted when its note cannot be", async () => {
+  before = (request) => {
+    if (request === "PATCH users") throw new TypeError("network");
+  };
+  await call("DELETE", `/conversations/${OPEN_CHAT}`);
+  expect(tables.conversations![0]!.is_deleted).toBe(false);
+});
+
+/** Runs it once, just before the API sends this request to the database. */
+const justBefore = (wanted: string, run: () => unknown) => {
+  before = async (request) => {
+    if (request !== wanted) return;
+    before = () => {};
+    return run();
+  };
+};
+
+test("a note from before a delete is not saved over the one that came after it", async () => {
+  duringTheModel = async () => {
+    duringTheModel = () => {};
+    await call("DELETE", `/conversations/${OPEN_CHAT}`);
+    tables.messages!.push({ ...tables.messages![1]!, id: "b", conversation_id: "b" });
+    tables.conversations!.push({ id: "b", user_id: "anna", is_deleted: false });
+    written = "From the chat that is left";
+    await refresh();
+    written = "From the deleted chat";
+  };
+  await refresh();
+  expect(anna.about_note).toBe("From the chat that is left");
+});
+
+test("a note that is saved while its chat is being deleted goes too", async () => {
+  justBefore("PATCH conversations", async () => {
+    await refresh();
+    justBefore("PATCH users", () => {
+      throw new TypeError("network"); // Once: the API tries again.
+    });
+  });
+  await call("DELETE", `/conversations/${OPEN_CHAT}`);
+  expect(toModel).toHaveLength(1);
+  expect(anna.about_note).toBeNull();
+});
+
+test("a choice from an old copy does not take back a delete or a switch off", async () => {
+  justBefore("PATCH users", () => change({ about_note: null }));
+  await change({ preferences: { tone: "warm" } });
+  expect(anna.preferences).toEqual({ tone: "warm", memory_from: anna.about_note_at });
+
+  await change({ preferences: { memory: "off" } });
+  await change({ preferences: { memory: "on" } });
+  expect(anna.preferences).not.toHaveProperty("memory", "on");
+  justBefore("PATCH users", () => change({ preferences: { memory: "off" } }));
+  await change({ preferences: { tone: "formal" } });
+  expect(anna.preferences).toMatchObject({ memory: "off", tone: "formal" });
 });
 
 test("the chat knows the note, but not for a child, with memory off or switched off", async () => {
