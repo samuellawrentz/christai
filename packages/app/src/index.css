@@ -44,6 +44,7 @@
 .window-3d {
   --x: 0;
   --y: 0;
+  container-type: inline-size;
 }
 
 .window-dome,
@@ -55,7 +56,7 @@
 .window-dome {
   inset: 0 11% 4%;
   overflow: hidden;
-  border: 4px solid var(--ink);
+  border: min(4px, 5cqw) solid var(--ink);
   border-radius: 999px 999px 0 0;
   background: var(--ink);
 }
@@ -95,7 +96,7 @@
 
 /* Thickness of the frame, and the person's soft shadow on the glass */
 .window-shade {
-  box-shadow: inset 0 0 22px rgb(10 16 34 / 0.55);
+  box-shadow: inset 0 0 min(22px, 8cqw) rgb(10 16 34 / 0.55);
   background: radial-gradient(24% 40% at 53% 66%, rgb(10 16 34 / 0.5), transparent);
 }
 
@@ -104,7 +105,7 @@
 }
 
 .window-person img {
-  filter: drop-shadow(0 0.35em 0.55em rgb(10 16 34 / 0.5));
+  filter: drop-shadow(0 min(6px, 3cqw) min(9px, 5cqw) rgb(10 16 34 / 0.5));
 }
 
 .window-ground {

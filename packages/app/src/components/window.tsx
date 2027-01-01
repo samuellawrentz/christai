@@ -1,3 +1,4 @@
+import { PEOPLE, type PersonSlug } from "@christianai/shared/constants/people.ts";
 import { cn } from "@christianai/ui";
 import type { PointerEvent } from "react";
 
@@ -10,10 +11,11 @@ interface WindowProps {
 }
 
 /** People cut out of their picture. They stand in front of the glass. */
-const PEOPLE_IN_FRONT: Record<string, string> = {
-  Jesus: "/images/jesus-person.webp",
-  Moses: "/images/moses-person.webp",
-};
+const IN_FRONT: PersonSlug[] = ["jesus", "moses"];
+
+/** A chat knows only the name and the picture address of its person. */
+const personOf = (name: string, src = "") =>
+  IN_FRONT.find((slug) => name.startsWith(PEOPLE[slug]) || src.endsWith(`/${slug}.webp`));
 
 const Glass = ({ lit, className }: { lit?: boolean; className?: string }) => (
   <svg
@@ -56,7 +58,7 @@ const rest = (e: PointerEvent<HTMLDivElement>) => {
 };
 
 export function Window({ name, src, lit, className }: WindowProps) {
-  const person = PEOPLE_IN_FRONT[name];
+  const person = personOf(name, src);
   if (!person)
     return (
       <div
@@ -86,7 +88,11 @@ export function Window({ name, src, lit, className }: WindowProps) {
       </div>
       <div className="window-person">
         <div className="window-ground" />
-        <img src={person} alt={name} className="absolute inset-0 size-full" />
+        <img
+          src={`/images/${person}-person.webp`}
+          alt={name}
+          className="absolute inset-0 size-full"
+        />
       </div>
     </div>
   );
