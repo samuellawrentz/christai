@@ -1,10 +1,7 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
+import { Chat, useChat } from "@ai-sdk/react";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
   Button,
   Dialog,
   DialogContent,
@@ -23,26 +20,58 @@ import {
 } from "@christianai/ui";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { ArrowDownIcon, CheckIcon, CopyIcon, Loader2, PencilIcon, ShareIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { Window } from "@/components/window";
 import {
   useConversation,
   useConversationMessages,
   useCreateShare,
   useUpdateTitle,
 } from "@/hooks/use-conversations";
+import { ChatLayout } from "@/layouts/chat-layout";
 import { api } from "@/lib/api";
+import { queryClient } from "@/lib/query-client";
 import { supabase } from "@/lib/supabase";
-import { textOf } from "@/utils/message-adapter";
+import { hasNewAnswer, textOf } from "@/utils/message-adapter";
 
-const TOPIC_SUGGESTIONS = [
-  { label: "Faith & Doubt", prompt: "How do I maintain faith when facing doubt?" },
-  { label: "Prayer Life", prompt: "How can I improve my prayer life?" },
-  { label: "Scripture Study", prompt: "What's the best way to study Scripture effectively?" },
-  { label: "Life Purpose", prompt: "How do I discover God's purpose for my life?" },
-];
+const transport = new DefaultChatTransport({
+  api: `${api.baseUrl}/chats/converse`,
+  headers: async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    return { Authorization: `Bearer ${session?.access_token}` };
+  },
+  prepareSendMessagesRequest: ({ messages, id, body }) => {
+    const lastMessage = messages[messages.length - 1];
+    const message = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
+    return { body: { conversationId: id, message, ...(body || {}) } };
+  },
+});
+
+/** Kept in the cache: an answer goes on when the user looks at another chat and comes back. */
+function openChat(id: string, messages: UIMessage[]) {
+  const key = ["conversations", id, "chat"];
+  const chat =
+    queryClient.getQueryData<Chat<UIMessage>>(key) ??
+    new Chat({
+      id,
+      messages,
+      transport,
+      // The first answer also gives the chat its title.
+      onFinish: () => {
+        queryClient.invalidateQueries({ queryKey: ["conversations"], exact: true });
+        queryClient.invalidateQueries({ queryKey: ["conversations", id] });
+      },
+    });
+  // The cache drops what no page reads after five minutes, also during an answer.
+  queryClient.setQueryDefaults(key, { gcTime: Number.POSITIVE_INFINITY });
+  queryClient.setQueryData(key, chat);
+  return chat;
+}
 
 export const ConversationPage = () => {
   const params = useParams<{ conversationId: string }>();
@@ -54,7 +83,7 @@ export const ConversationPage = () => {
   const initialMessageRef = useRef<{ [key: string]: string | undefined }>({});
   const stateMessage = (location.state as { initialMessage?: string })?.initialMessage;
 
-  if (conversationId && stateMessage && !initialMessageRef.current[conversationId]) {
+  if (conversationId && stateMessage && initialMessageRef.current[conversationId] === undefined) {
     initialMessageRef.current[conversationId] = stateMessage;
   }
 
@@ -75,6 +104,10 @@ export const ConversationPage = () => {
       key={conversationId}
       conversationId={conversationId}
       initialMessage={initialMessageRef.current[conversationId]}
+      // Coming back to this chat must not send the message again.
+      onInitialMessageSent={() => {
+        initialMessageRef.current[conversationId] = "";
+      }}
     />
   );
 };
@@ -82,22 +115,18 @@ export const ConversationPage = () => {
 function ConversationLoader({
   conversationId,
   initialMessage,
-}: {
-  conversationId: string;
-  initialMessage?: string;
-}) {
+  onInitialMessageSent,
+}: Omit<ConversationCoreProps, "messagesData">) {
   const {
     data: messagesData,
     isLoading: msgsLoading,
     error,
   } = useConversationMessages(conversationId);
 
-  if (error) {
+  if (error && !messagesData) {
     return (
       <div className="absolute inset-0 grid place-items-center">
-        <div className="text-center text-red-600">
-          Failed to load conversation. Please try again.
-        </div>
+        <p className="text-center">This chat did not load. Check your connection and reload.</p>
       </div>
     );
   }
@@ -114,6 +143,7 @@ function ConversationLoader({
       conversationId={conversationId}
       messagesData={messagesData}
       initialMessage={initialMessage}
+      onInitialMessageSent={onInitialMessageSent}
     />
   );
 }
@@ -122,9 +152,15 @@ interface ConversationCoreProps {
   conversationId: string;
   messagesData: UIMessage[];
   initialMessage?: string;
+  onInitialMessageSent: () => void;
 }
 
-function ConversationCore({ conversationId, messagesData, initialMessage }: ConversationCoreProps) {
+function ConversationCore({
+  conversationId,
+  messagesData,
+  initialMessage,
+  onInitialMessageSent,
+}: ConversationCoreProps) {
   const [input, setInput] = useState("");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editedTitle, setEditedTitle] = useState("");
@@ -140,48 +176,46 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
   const updateTitle = useUpdateTitle();
   const createShare = useCreateShare();
 
-  // Memoize transport - stable reference
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport({
-        api: `${api.baseUrl}/chats/converse`,
-        headers: async () => {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
-          return { Authorization: `Bearer ${session?.access_token}` };
-        },
-        prepareSendMessagesRequest: ({ messages: uiMessages, id, body }) => {
-          const lastMessage = uiMessages[uiMessages.length - 1];
-          const messageText = lastMessage?.parts?.find((part) => part.type === "text")?.text || "";
-          return {
-            body: { conversationId: id, message: messageText, ...(body || {}) },
-          };
-        },
-      }),
-    [],
-  );
-
-  const { messages, sendMessage, status, setMessages } = useChat({
-    id: conversationId,
-    messages: messagesData,
-    transport,
-  });
+  const [chat] = useState(() => openChat(conversationId, messagesData));
+  const { messages, sendMessage, regenerate, status, setMessages, clearError } = useChat({ chat });
+  const { refetch, isFetching } = useConversationMessages(conversationId);
+  const busy = status === "submitted" || status === "streaming";
+  const lastMessage = messages.at(-1);
+  const answered = lastMessage?.role === "assistant" && !!textOf(lastMessage).trim();
+  const waiting = busy && !answered;
+  const noAnswer = !busy && !!lastMessage && (status === "error" || !answered);
 
   // Sync messages imperatively when data changes — useChat's messages prop is initialization-only
   useEffect(() => {
-    if (messagesData && messagesData.length > 0) {
+    // A refetch can be older than the last answer: never go back to fewer messages.
+    const shown = chat.messages;
+    if (!busy && (messagesData.length >= shown.length || hasNewAnswer(messagesData, shown))) {
       setMessages(messagesData);
+      clearError();
     }
-  }, [messagesData, setMessages]);
+  }, [busy, chat, messagesData, setMessages, clearError]);
+
+  // The answer can be saved although it did not arrive. Then the effect above shows it.
+  const askAgain = async () => {
+    const questions = () => chat.messages.filter(({ role }) => role === "user").length;
+    const before = questions();
+    const { data, isError } = await refetch();
+    if (questions() !== before) return; // The user wrote something new in the meantime.
+    if (isError || !data) {
+      toast.error("No connection. Please try again.");
+    } else if (!hasNewAnswer(data, chat.messages)) {
+      regenerate();
+    }
+  };
 
   // Send initial message once
   useEffect(() => {
     if (initialMessage && !initialMessageSentRef.current) {
       initialMessageSentRef.current = true;
+      onInitialMessageSent();
       sendMessage({ text: initialMessage });
     }
-  }, [initialMessage, sendMessage]);
+  }, [initialMessage, onInitialMessageSent, sendMessage]);
 
   // Title editing handlers
   const startEditingTitle = () => {
@@ -236,7 +270,7 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
   };
 
   const handleSubmit = async (message: { text: string }) => {
-    if (!message.text?.trim()) return;
+    if (!message.text?.trim() || busy) return;
 
     sendMessage({ text: message.text });
     setInput("");
@@ -244,16 +278,14 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
 
   if (convLoading) return null;
 
-  const figure = conversation?.figures;
+  const name = conversation?.figures?.display_name ?? "";
+  const src = conversation?.figures?.avatar_url;
 
   return (
-    <main className="max-w-3xl w-full mx-auto px-4 py-4 h-full min-h-0 flex flex-col">
+    <ChatLayout name={name} src={src} lit={waiting}>
       {/* Header */}
-      <header className="hidden md:flex items-center gap-3 pb-3">
-        <Avatar className="h-8 w-8">
-          <AvatarImage src={figure?.avatar_url} alt={figure?.display_name} />
-          <AvatarFallback>{figure?.display_name?.[0]}</AvatarFallback>
-        </Avatar>
+      <header className="flex items-center gap-3 py-3">
+        <Window name={name} src={src} lit={waiting} className="w-9 shrink-0 border-2 lg:hidden" />
         <div className="flex flex-col flex-1 min-w-0">
           {isEditingTitle ? (
             <Input
@@ -262,30 +294,36 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
               onChange={(e) => setEditedTitle(e.target.value)}
               onBlur={saveTitle}
               onKeyDown={handleTitleKeyDown}
-              className="h-6 text-sm px-1 border-none bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+              aria-label="Chat title"
+              className="h-9"
             />
           ) : (
             <button
               type="button"
               onClick={startEditingTitle}
-              className="group flex items-center gap-1.5 text-left"
+              className="group flex min-w-0 items-center gap-2 text-left"
             >
-              <span className="text-sm truncate">{conversation?.title}</span>
-              <PencilIcon className="size-3 opacity-0 group-hover:opacity-40 transition-opacity" />
+              <h1 className="truncate font-display text-lg font-bold">
+                {conversation?.title || `Talk with ${name}`}
+              </h1>
+              <PencilIcon
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-label="Change title"
+              />
             </button>
           )}
         </div>
         <Button
           variant="ghost"
           size="icon"
-          className="size-8"
+          aria-label="Share this chat"
           onClick={handleShare}
           disabled={createShare.isPending}
         >
           {createShare.isPending ? (
-            <Loader2 className="size-3.5 animate-spin" />
+            <Loader2 className="animate-spin" />
           ) : (
-            <ShareIcon className="size-3.5 text-muted-foreground" />
+            <ShareIcon className="text-muted-foreground" />
           )}
         </Button>
       </header>
@@ -299,7 +337,7 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
           </DialogHeader>
           <div className="flex items-center gap-2">
             <Input readOnly value={shareLink} className="flex-1" />
-            <Button size="icon" onClick={copyShareLink}>
+            <Button size="icon" aria-label="Copy link" onClick={copyShareLink}>
               {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
             </Button>
           </div>
@@ -314,15 +352,27 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
         <div ref={stickToBottomInstance.contentRef} className="flex flex-col gap-6 py-6 min-h-full">
           {messages.map((message) => {
             const textContent = textOf(message);
-            return (
+            return textContent ? (
               <Message key={message.id} from={message.role}>
-                <MessageContent className="bg-transparent">
+                <MessageContent>
                   <MessageResponse>{textContent}</MessageResponse>
                 </MessageContent>
               </Message>
-            );
+            ) : null;
           })}
-          {status === "submitted" && <Loader2 className="h-4 w-4 animate-spin" />}
+          {waiting && (
+            <p role="status" className="text-muted-foreground">
+              {name} is answering
+            </p>
+          )}
+          {noAnswer && (
+            <div role="alert" className="flex flex-wrap items-center gap-3">
+              {answered ? "The answer was cut off." : "No answer came back."}
+              <Button variant="outline" onClick={askAgain} disabled={isFetching}>
+                Ask again
+              </Button>
+            </div>
+          )}
         </div>
         {!stickToBottomInstance.isAtBottom && (
           <button
@@ -337,37 +387,22 @@ function ConversationCore({ conversationId, messagesData, initialMessage }: Conv
       </div>
 
       {/* Input */}
-      <div className="pt-2 pb-2">
-        {messages.length === 0 && (
-          <div className="flex flex-wrap gap-2 mb-3">
-            {TOPIC_SUGGESTIONS.map((suggestion) => (
-              <button
-                key={suggestion.label}
-                type="button"
-                onClick={() => setInput(suggestion.prompt)}
-                className="px-3 py-1.5 text-xs text-muted-foreground rounded-full border border-border/40 hover:border-border hover:text-foreground transition-colors"
-              >
-                {suggestion.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <PromptInput
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-border/50 shadow-sm"
-        >
+      <div className="pb-4 pt-2">
+        <PromptInput onSubmit={handleSubmit}>
           <PromptInputBody>
             <PromptInputTextarea
               value={input}
               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setInput(e.target.value)}
-              placeholder={`Ask ${figure?.display_name || ""}...`}
+              placeholder={`Write to ${name}`}
+              aria-label={`Write to ${name}`}
+              maxLength={4000}
             />
           </PromptInputBody>
-          <PromptInputFooter>
-            <PromptInputSubmit status={status} disabled={!input.trim()} />
+          <PromptInputFooter className="justify-end">
+            <PromptInputSubmit aria-label="Send" status={status} disabled={!input.trim() || busy} />
           </PromptInputFooter>
         </PromptInput>
       </div>
-    </main>
+    </ChatLayout>
   );
 }

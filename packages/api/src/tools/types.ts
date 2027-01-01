@@ -12,6 +12,11 @@ export interface BibleVerseResponse {
   translation_name: string;
 }
 
+export interface RandomVerseResponse {
+  translation: { name: string };
+  random_verse: { book: string; chapter: number; verse: number; text: string };
+}
+
 export interface BollsSearchResult {
   pk: number;
   translation: string;
@@ -26,5 +31,3 @@ export interface BollsSearchResponse {
   exact_matches: number;
   total: number;
 }
-
-export type SupportedTranslation = "kjv" | "web" | "asv";

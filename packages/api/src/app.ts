@@ -50,13 +50,16 @@ const createApp = () => {
       set.headers["x-request-id"] = crypto.randomUUID();
     })
     .get("/health", () => ({ status: "ok" }))
-    .get("/public/share/:token", async ({ params }) => {
+    .get("/public/share/:token", async ({ params, set }) => {
       // The database function opens only the chat of this link.
       const { data: share, error } = await publicSupabase.rpc("get_shared_chat", {
         token: params.token,
       });
       if (error) throw new Error(`Failed to fetch share: ${error.message}`);
-      if (!share) throw new Error("Share not found or inactive");
+      if (!share) {
+        set.status = 404;
+        throw new Error("Share not found or inactive");
+      }
       // The app reads `data`. The wrapper below adds it only to routes that come after it.
       return { data: share };
     })

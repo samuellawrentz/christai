@@ -37,12 +37,12 @@ test("a shared link opens its chat in one database call", async () => {
 });
 
 test("a wrong link and a database error open nothing", async () => {
-  for (const [token, error] of [
-    ["wrong", "Share not found or inactive"],
-    ["nodb", "Failed to fetch share: down"],
-  ]) {
-    const res = await open(token!);
-    expect(res.status).toBe(500);
+  for (const [token, status, error] of [
+    ["wrong", 404, "Share not found or inactive"],
+    ["nodb", 500, "Failed to fetch share: down"],
+  ] as const) {
+    const res = await open(token);
+    expect(res.status).toBe(status);
     expect((await res.json()).error).toBe(error);
   }
 });

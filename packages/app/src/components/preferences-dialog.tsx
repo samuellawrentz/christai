@@ -28,8 +28,7 @@ interface PreferencesDialogProps {
   open: boolean;
   initialPreferences?: UserPreferences;
   onSave: (preferences: UserPreferences) => Promise<void>;
-  onCancel?: () => void;
-  allowCancel?: boolean; // For profile page editing (non-blocking)
+  onCancel: () => void;
 }
 
 export function PreferencesDialog({
@@ -37,7 +36,6 @@ export function PreferencesDialog({
   initialPreferences = EMPTY_PREFERENCES,
   onSave,
   onCancel,
-  allowCancel = false,
 }: PreferencesDialogProps) {
   const [preferences, setPreferences] = useState<UserPreferences>(initialPreferences);
   const [saving, setSaving] = useState(false);
@@ -73,25 +71,21 @@ export function PreferencesDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && allowCancel && onCancel?.()} modal>
-      <DialogContent className="sm:max-w-[500px]" showCloseButton={allowCancel}>
+    <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onCancel()} modal>
+      <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>{allowCancel ? "Edit Preferences" : "Welcome to ChristianAI!"}</DialogTitle>
-          <DialogDescription>
-            {allowCancel
-              ? "Update your preferences to personalize your conversations with biblical figures."
-              : "Help us personalize your conversations with biblical figures by sharing a few preferences."}
-          </DialogDescription>
+          <DialogTitle>Your preferences</DialogTitle>
+          <DialogDescription>They change how you are spoken to in every chat.</DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-6 py-4">
-          {error && <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">{error}</div>}
+          {error && <div className="text-sm text-destructive">{error}</div>}
 
           <div className="grid gap-2">
             <Label htmlFor="pronouns">
-              Preferred Pronouns <span className="text-red-500">*</span>
+              Preferred Pronouns <span className="text-destructive">*</span>
             </Label>
-            <p className="text-xs text-gray-500 mb-1">How we'll address you in conversations</p>
+            <p className="text-sm text-muted-foreground">How we'll address you in conversations</p>
             <Select
               value={preferences.pronouns || ""}
               onValueChange={(value) =>
@@ -113,9 +107,9 @@ export function PreferencesDialog({
 
           <div className="grid gap-2">
             <Label htmlFor="age-group">
-              Age Group <span className="text-red-500">*</span>
+              Age Group <span className="text-destructive">*</span>
             </Label>
-            <p className="text-xs text-gray-500 mb-1">Adjusts vocabulary and concepts used</p>
+            <p className="text-sm text-muted-foreground">Adjusts vocabulary and concepts used</p>
             <Select
               value={preferences.age_group || ""}
               onValueChange={(value) =>
@@ -137,9 +131,9 @@ export function PreferencesDialog({
 
           <div className="grid gap-2">
             <Label htmlFor="tone">
-              Conversation Tone <span className="text-red-500">*</span>
+              Conversation Tone <span className="text-destructive">*</span>
             </Label>
-            <p className="text-xs text-gray-500 mb-1">The style of conversation and responses</p>
+            <p className="text-sm text-muted-foreground">The style of conversation and responses</p>
             <Select
               value={preferences.tone || ""}
               onValueChange={(value) => updatePreference("tone", value as UserPreferences["tone"])}
@@ -159,9 +153,9 @@ export function PreferencesDialog({
 
           <div className="grid gap-2">
             <Label htmlFor="bible-translation">Preferred Bible Translation</Label>
-            <p className="text-xs text-gray-500 mb-1">When referencing Scripture passages</p>
+            <p className="text-sm text-muted-foreground">When referencing Scripture passages</p>
             <Select
-              value={preferences.bible_translation || ""}
+              value={preferences.bible_translation === "KJV" ? "KJV" : ""}
               onValueChange={(value) =>
                 updatePreference("bible_translation", value as UserPreferences["bible_translation"])
               }
@@ -181,7 +175,7 @@ export function PreferencesDialog({
 
           <div className="grid gap-2">
             <Label htmlFor="theme">Theme</Label>
-            <p className="text-xs text-gray-500 mb-1">Choose your preferred theme</p>
+            <p className="text-sm text-muted-foreground">Choose your preferred theme</p>
             <Select
               value={preferences.theme || "system"}
               onValueChange={(value) =>
@@ -203,13 +197,11 @@ export function PreferencesDialog({
         </div>
 
         <DialogFooter>
-          {allowCancel && (
-            <Button variant="outline" disabled={saving} onClick={onCancel}>
-              Cancel
-            </Button>
-          )}
+          <Button variant="outline" disabled={saving} onClick={onCancel}>
+            Cancel
+          </Button>
           <Button onClick={handleSave} disabled={!isFormValid || saving} className="min-w-[100px]">
-            {saving ? "Saving..." : allowCancel ? "Save Changes" : "Continue"}
+            {saving ? "Saving" : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>

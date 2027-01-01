@@ -4,6 +4,20 @@
   "framework": "vite",
   "installCommand": "bun install",
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- ./",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "app\\.christianai\\.world" }],
+      "destination": "https://app.talktojesustoday.com/$1",
+      "statusCode": 301
+    },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "(www\\.)?christianai\\.world" }],
+      "destination": "https://talktojesustoday.com/$1",
+      "statusCode": 301
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

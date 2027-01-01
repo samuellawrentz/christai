@@ -18,10 +18,13 @@
   --radius-4xl: calc(var(--radius) + 16px);
 
   /* Color tokens */
-   --color-background: var(--background);
-   --color-foreground: var(--foreground);
-   --color-beige: #F5F0E6;
-   --color-card: var(--card);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ink: var(--ink);
+  --color-blue: var(--blue);
+  --color-lemon: var(--lemon);
+  --color-bottle: var(--bottle);
+  --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
@@ -53,8 +56,8 @@
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* Font families from base config */
-  --font-sans: "Esteban", ui-sans-serif, system-ui, sans-serif;
-  --font-scripture: "Crimson Text", serif;
+  --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Texturina", Georgia, serif;
 
   /* Background images */
   --background-gradient-radial: radial-gradient(circle, var(--tw-gradient-stops));
@@ -62,73 +65,78 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* The glass: the same in light and dark */
+  --ink: #1a2740;
+  --blue: #264a8a;
+  --lemon: #f0cd78;
+  --bottle: #2c6b56;
+  --background: #fafbfc;
+  --foreground: #1a2740;
+  --card: #ffffff;
+  --card-foreground: #1a2740;
+  --popover: #ffffff;
+  --popover-foreground: #1a2740;
+  --primary: #264a8a;
+  --primary-foreground: #ffffff;
+  --secondary: #e3eaf1;
+  --secondary-foreground: #1a2740;
+  --muted: #f0f4f8;
+  --muted-foreground: #3c4860;
+  --accent: #e3eaf1;
+  --accent-foreground: #1a2740;
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #cdd8e3;
+  --input: #8296b0;
+  --ring: #264a8a;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f0f4f8;
+  --sidebar-foreground: #1a2740;
+  --sidebar-primary: #264a8a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3eaf1;
+  --sidebar-accent-foreground: #1a2740;
+  --sidebar-border: #cdd8e3;
+  --sidebar-ring: #264a8a;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: #121b2c;
+  --foreground: #e6edf4;
+  --card: #1b2740;
+  --card-foreground: #e6edf4;
+  --popover: #1b2740;
+  --popover-foreground: #e6edf4;
+  --primary: #9db9e8;
+  --primary-foreground: #121b2c;
+  --secondary: #2a3a57;
+  --secondary-foreground: #e6edf4;
+  --muted: #1b2740;
+  --muted-foreground: #aebccd;
+  --accent: #2a3a57;
+  --accent-foreground: #e6edf4;
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --border: #33445f;
+  --input: #627796;
+  --ring: #9db9e8;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: #162034;
+  --sidebar-foreground: #e6edf4;
+  --sidebar-primary: #9db9e8;
+  --sidebar-primary-foreground: #121b2c;
+  --sidebar-accent: #2a3a57;
+  --sidebar-accent-foreground: #e6edf4;
+  --sidebar-border: #33445f;
+  --sidebar-ring: #9db9e8;
 }
 
 @layer base {
@@ -143,15 +151,6 @@
   body {
     @apply bg-background text-foreground;
     font-size: 17px;
-    background-image: url('/images/background.webp');
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    background-attachment: fixed;
-  }
-
-  .dark body {
-    background-image: url('/images/background_dark.webp');
   }
 }
 
@@ -159,11 +158,12 @@
 @layer components {
   .message-response {
     & > * + * { margin-top: 0.85em; }
-    & :is(h1, h2, h3, h4) { font-weight: 600; font-size: 1.1em; }
+    & :is(h1, h2, h3, h4) { font-family: var(--font-display); font-weight: 700; font-size: 1.1em; }
     & ul { list-style: disc; padding-left: 1.4em; }
     & ol { list-style: decimal; padding-left: 1.4em; }
     & li + li { margin-top: 0.3em; }
-    & blockquote { border-left: 3px solid var(--border); padding-left: 1em; font-style: italic; }
+    & blockquote { font-family: var(--font-display); font-size: 1.2em; line-height: 1.35; }
+    .is-assistant & blockquote { color: var(--primary); }
     & a { text-decoration: underline; text-underline-offset: 3px; }
     & strong { font-weight: 600; }
     & table { display: block; overflow-x: auto; }
