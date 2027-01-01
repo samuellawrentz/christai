@@ -1,7 +1,7 @@
 {
   "name": "christianai-website",
   "compatibility_date": "2026-12-01",
-  "preview_urls": true,
+  "preview_urls": false,
   // www already has a proxied CNAME to the apex, so it needs a route, not a custom domain.
   "routes": [{ "pattern": "talktojesustoday.com", "custom_domain": true }, { "pattern": "www.talktojesustoday.com/*", "zone_name": "talktojesustoday.com" }],
   "assets": { "directory": "./dist" }
