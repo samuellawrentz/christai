@@ -16,7 +16,7 @@ export const ANSWER_SETTINGS = {
   reasoning: { enabled: false },
   provider: { order: ["friendli", "fireworks"] },
 };
-const MESSAGE_HISTORY_LIMIT = 10;
+const MESSAGE_HISTORY_LIMIT = 40;
 export const MAX_STEPS = 3; // tool calls + final response
 
 export const chats = (app: AppType) => {
