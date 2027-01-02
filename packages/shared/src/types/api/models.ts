@@ -2,6 +2,7 @@ import type { APIResponse } from "./response";
 
 export type UserPreferences = {
   pronouns?: "he/him" | "she/her" | "they/them";
+  // "child" is not offered: the service is for 13 or older. Where it is saved, it still counts.
   age_group?: "child" | "teen" | "adult" | "senior";
   tone?: "formal" | "conversational" | "warm";
   // Only KJV is offered. The others are still in saved preferences and count as not set.
