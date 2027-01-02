@@ -14,7 +14,7 @@ const figure = {
   description: "",
   is_active: true,
 };
-const stored = Array.from({ length: 12 }, (_, i) => ({
+const stored = Array.from({ length: 42 }, (_, i) => ({
   role: i % 2 ? "assistant" : "user",
   content: `old ${i}`,
 }));
@@ -168,7 +168,7 @@ beforeEach(() => {
   sentToModel = [];
 });
 
-test("the model gets the newest 10 messages, oldest first, then the new one", async () => {
+test("the model gets the newest 40 messages, oldest first, then the new one", async () => {
   const start = performance.now();
   const body = await (await converse()).text();
   if (DB_MS) console.log(`reply after ${Math.round(performance.now() - start)} ms`);
