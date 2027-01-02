@@ -61,7 +61,9 @@ export function ProfilePage() {
       <fieldset disabled={!user}>
         <legend className="font-display text-xl font-bold">What I remember about you</legend>
         {isChild ? (
-          <p className="text-muted-foreground">For the age "Child", memory is always off.</p>
+          <p className="text-muted-foreground">
+            You chose the age "Child" before. For it, memory is always off.
+          </p>
         ) : (
           <>
             <p className="text-muted-foreground">

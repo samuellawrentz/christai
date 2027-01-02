@@ -407,12 +407,12 @@ test("on the preferences page each tap saves, and a second tap takes it back", a
   visit("/profile");
   await screen.findByRole("heading", { name: "Preferences" });
   tap("Formal");
-  tap("Child (simpler language)");
-  await waitFor(() => expect(user.preferences).toEqual({ tone: "formal", age_group: "child" }));
+  tap("Teenager (relatable examples)");
+  await waitFor(() => expect(user.preferences).toEqual({ tone: "formal", age_group: "teen" }));
 
   await waitFor(() => expect(isOn("Formal")).toBe(true));
   tap("Formal");
-  await waitFor(() => expect(user.preferences).toEqual({ age_group: "child" }));
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "teen" }));
 });
 
 test("a choice that was not saved goes back, and does not touch the next one", async () => {
@@ -421,7 +421,7 @@ test("a choice that was not saved goes back, and does not touch the next one", a
   tap("Everyday");
   await screen.findByText("Your choice was not saved. Try again.");
   await waitFor(() =>
-    expect(user.preferences).toEqual({ age_group: "child", tone: "conversational" }),
+    expect(user.preferences).toEqual({ age_group: "teen", tone: "conversational" }),
   );
 
   preferencesFail = 2;
@@ -434,6 +434,21 @@ test("a choice that was not saved goes back, and does not touch the next one", a
 
 test("a choice made on another device stays", async () => {
   user.preferences = { age_group: "senior" };
+  tap("Warm");
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" }));
+});
+
+test("the age Child is not offered, but where it is saved it stays until another is chosen", async () => {
+  user.preferences = { age_group: "child", tone: "warm" };
+  await queryClient.invalidateQueries({ queryKey: ["user", "me"] });
+  await screen.findByText(/You chose the age "Child" before/);
+  expect(screen.queryByRole("button", { name: /Child/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /memory/ })).toBeNull();
+  tap("Formal");
+  await waitFor(() => expect(user.preferences).toEqual({ age_group: "child", tone: "formal" }));
+
+  tap("Senior (thoughtful approach)");
+  await screen.findByRole("button", { name: "Turn memory off" });
   tap("Warm");
   await waitFor(() => expect(user.preferences).toEqual({ age_group: "senior", tone: "warm" }));
 });

@@ -5,7 +5,6 @@ export const PREFERENCE_OPTIONS = {
     { value: "they/them", label: "They/Them" },
   ] as const,
   age_group: [
-    { value: "child", label: "Child (simpler language)" },
     { value: "teen", label: "Teenager (relatable examples)" },
     { value: "adult", label: "Adult (deeper concepts)" },
     { value: "senior", label: "Senior (thoughtful approach)" },
